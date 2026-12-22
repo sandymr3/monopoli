@@ -96,6 +96,8 @@ interface Base {
   help: string;
   /** Only matters (and is only shown as active) when this other toggle is on, or this choice made. */
   needs?: [ScalarKey, boolean | string];
+  /** Only matters while at least one of these is on. */
+  needsAny?: ScalarKey[];
 }
 export type RuleDef =
   | (Base & { type: 'toggle' })
@@ -159,12 +161,12 @@ export const RULE_DEFS: readonly RuleDef[] = [
 
   { key: 'events', cat: 'extras', type: 'toggle', label: 'Random events', help: 'At the start of a round something may change for everyone. Each kind can be switched off below.' },
   { key: 'eventChance', cat: 'extras', type: 'number', min: 5, max: 100, step: 5, unit: 'percent', slider: true, label: 'Chance of an event each round', help: 'How often events appear.', needs: ['events', true] },
-  { key: 'evDoubleRent', cat: 'extras', type: 'toggle', label: 'Double Rent', help: 'All rent is doubled for one round.' },
-  { key: 'evDiscount', cat: 'extras', type: 'toggle', label: 'Property Discount', help: 'Properties cost 25% less for one round.' },
-  { key: 'evTaxRefund', cat: 'extras', type: 'toggle', label: 'Tax Refund', help: 'Everyone gets back half the tax they have paid since the last refund.' },
-  { key: 'evBonusRound', cat: 'extras', type: 'toggle', label: 'Bonus Round', help: 'Every player receives 100 from the Bank.' },
-  { key: 'evLuckyRoll', cat: 'extras', type: 'toggle', label: 'Lucky Roll', help: 'For one round, any double pays 100.' },
-  { key: 'eventSpaces', cat: 'extras', type: 'toggle', label: 'Event space', help: 'Landing on Free Parking starts one of the events switched on above.' },
+  { key: 'eventSpaces', cat: 'extras', type: 'toggle', label: 'Event space', help: 'Landing on Free Parking starts one of the events switched on below.' },
+  { key: 'evDoubleRent', cat: 'extras', type: 'toggle', label: 'Double Rent', help: 'All rent is doubled for one round.', needsAny: ['events', 'eventSpaces'] },
+  { key: 'evDiscount', cat: 'extras', type: 'toggle', label: 'Property Discount', help: 'Properties cost 25% less for one round.', needsAny: ['events', 'eventSpaces'] },
+  { key: 'evTaxRefund', cat: 'extras', type: 'toggle', label: 'Tax Refund', help: 'Everyone gets back half the tax they have paid since the last refund.', needsAny: ['events', 'eventSpaces'] },
+  { key: 'evBonusRound', cat: 'extras', type: 'toggle', label: 'Bonus Round', help: 'Every player receives 100 from the Bank.', needsAny: ['events', 'eventSpaces'] },
+  { key: 'evLuckyRoll', cat: 'extras', type: 'toggle', label: 'Lucky Roll', help: 'For one round, any double pays 100.', needsAny: ['events', 'eventSpaces'] },
   { key: 'bonusCards', cat: 'extras', type: 'toggle', label: 'Reward cards at GO', help: 'Passing GO also draws a reward worth 25 to 150.' },
   { key: 'doublesBonus', cat: 'extras', type: 'number', min: 0, max: 500, step: 25, unit: 'money', zero: 'None', label: 'Bonus for doubles', help: 'Paid by the Bank each time a player rolls doubles.' },
   { key: 'reshuffle', cat: 'extras', type: 'toggle', label: 'Reshuffle finished decks', help: 'Once every card has been seen the deck is shuffled again. Off: cards come round in the same order, as in the classic game.' },

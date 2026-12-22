@@ -9,7 +9,7 @@ import { setPrefs, usePrefs } from '../store/prefs.ts';
 
 const EMOJI = ['😀', '😂', '😅', '😎', '🤔', '😏', '😬', '😭', '😡', '🥳', '👍', '👎', '👏', '🙏', '🤝', '💸', '💰', '🏠', '🏨', '🎲', '🚂', '🔥', '🍀', '👀', '💀', '❤️'];
 
-export function ChatPanel({ className = '' }: { className?: string }) {
+export function ChatPanel({ className = '', untitled }: { className?: string; untitled?: boolean }) {
   const chat = useGame((g) => g.chat);
   const room = useGame((g) => g.room);
   const table = useGame((g) => g.table)!;
@@ -48,7 +48,7 @@ export function ChatPanel({ className = '' }: { className?: string }) {
   return (
     <section className={cx('flex min-h-0 flex-col', className)} aria-label="Chat">
       <header className="flex items-center justify-between px-3 pt-2">
-        <h2 className="text-[15px]">Chat</h2>
+        {untitled ? <span /> : <h2 className="text-[15px]">Chat</h2>}
         <button type="button" className="btn btn-quiet btn-sm" onClick={() => setPrefs({ hideChat: !hidden })}>{hidden ? <Eye /> : <EyeOff />}{hidden ? 'Show messages' : 'Mute chat'}</button>
       </header>
       <ol ref={list} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-2" tabIndex={0} aria-label="Messages" aria-live="polite">

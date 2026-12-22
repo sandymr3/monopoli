@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLASSIC, hashState, prompt, seeds, type Action, type Rules } from '@meridian/game';
+import { CLASSIC, DEFAULT_RULES, hashState, prompt, seeds, type Action, type Rules } from '@meridian/game';
 import { decode, DRAW_MS, encode, LoopbackHub, RelayTransport, SILENCE_MS, Table, type Message, type Saved, type TableEvent, type TableOptions, type Transport } from '../src/index.ts';
 
 const BAD = { latency: 150, jitter: 60, loss: 0.05 };
@@ -135,6 +135,26 @@ describe('the lobby', () => {
     alone.clock.advance(6000);
     expect([t.role, t.reason]).toEqual(['rejected', 'nobody']);
     void r;
+  });
+  it('makes the room again when the person who made it reloads an empty lobby', () => {
+    const hub = new LoopbackHub();
+    const make = (pid: string, orCreate?: { rules?: Rules }) =>
+      new Table({ transport: hub.connect(), clock: hub.clock, code: 'ACDEFG', build: 'x', pid, secret: secrets(), name: pid.toUpperCase(), avatar: 0, token: 0, joinMs: 5000, ...(orCreate && { orCreate }) });
+    const host = make('h', { rules: { ...DEFAULT_RULES, startCash: 2222 } });
+    hub.clock.advance(4000);
+    expect(host.role).toBe('joining');
+    hub.clock.advance(2000);
+    expect([host.role, host.room?.rules.startCash]).toEqual(['host', 2222]);
+    const guest = make('g');
+    hub.clock.advance(4000);
+    expect([guest.role, guest.room?.rules.startCash, host.room?.members.length]).toEqual(['client', 2222, 2]);
+  });
+  it('joins the running room instead of making a second one', () => {
+    const r = room(2);
+    const again = r.join(2, { orCreate: {} });
+    r.run(25_000);
+    expect(again.table.role).toBe('client');
+    expect(r.seats.filter((s) => s.table.role === 'host')).toHaveLength(1);
   });
 });
 

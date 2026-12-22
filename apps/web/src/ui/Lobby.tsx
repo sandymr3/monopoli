@@ -52,7 +52,7 @@ export function Lobby() {
       </header>
       {!wide && <Tabs label="Lobby" className="px-4 pb-3" at={tab} onPick={setTab} tabs={[{ id: 'people', name: `Players (${players.length})` }, { id: 'rules', name: 'Rules' }, { id: 'chat', name: <>Chat{unread > 0 && <span className="ml-1.5 rounded-full bg-emerald px-1.5 text-[11px] text-abyss">{unread}</span>}</> }]} />}
       <div className="mx-auto w-full max-w-7xl flex-1 px-4 pb-28">
-        {wide ? <div className="grid grid-cols-[25rem_1fr] items-start gap-4"><div className="space-y-4">{people}{chat}</div>{rules}</div> : tab === 'people' ? people : tab === 'rules' ? rules : <div className="h-[calc(100dvh-15rem)]">{chat}</div>}
+        {wide ? <div className="grid grid-cols-[minmax(20rem,25rem)_minmax(0,1fr)] items-start gap-4"><div className="space-y-4">{people}{chat}</div>{rules}</div> : tab === 'people' ? people : tab === 'rules' ? rules : <div className="h-[calc(100dvh-15rem)]">{chat}</div>}
       </div>
       <footer className="hairline fixed inset-x-0 bottom-0 z-10 border-t bg-abyss/92 pb-[env(safe-area-inset-bottom)] backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center gap-4 px-4 py-3">
@@ -119,7 +119,7 @@ function People({ host }: { host: boolean }) {
           <button type="button" className="btn btn-quiet btn-sm -ml-2" onClick={() => table.setPlaying(me.spectator)}><Eye />{me.spectator ? 'Take a seat' : 'Watch instead of playing'}</button>
         </div>
       )}
-      {qr && <Dialog id="qr" title="Scan to join" width="22rem" onClose={() => setQr(false)}><div className="[&_input]:field [&_svg]:mb-3 [&_svg]:rounded-xl"><QrCode text={link} name="Invite link" /></div></Dialog>}
+      {qr && <Dialog id="qr" title="Scan to join" width="22rem" onClose={() => setQr(false)}><div className="[&_svg]:mb-3 [&_svg]:rounded-xl"><QrCode text={link} name="Invite link" /></div></Dialog>}
       {seat && <SeatDialog member={room.members.find((m) => m.pid === seat.pid) ?? seat} host={host} onClose={() => setSeat(null)} />}
     </section>
   );
@@ -147,13 +147,13 @@ function SeatDialog({ member: m, host, onClose }: { member: Member; host: boolea
         </>
       )}
       <p className="eyebrow mt-4">Token</p>
-      <div className="mt-1.5 flex flex-wrap gap-2" role="radiogroup" aria-label="Token">
+      <div className="mt-1.5 grid grid-cols-8 justify-items-center gap-1.5" role="radiogroup" aria-label="Token">
         {Array.from({ length: TOKENS }, (_, t) => {
           const who = taken(t);
           return (
             <button key={t} type="button" role="radio" aria-checked={m.token === t} disabled={!!who && !host} aria-label={`${TOKEN_NAMES[t]}${who ? `, ${who.name} has it` : ''}`} title={who ? `${who.name} has this one` : TOKEN_NAMES[t]}
               className={cx('rounded-full p-0.5 disabled:opacity-25', m.token === t && 'ring-2 ring-goldlit', who && 'opacity-50')}
-              onClick={() => (host ? table.assignToken(m.pid, t) : table.setProfile(name, avatar, t))}><Token token={t} size="2.25rem" /></button>
+              onClick={() => (host ? table.assignToken(m.pid, t) : table.setProfile(name, avatar, t))}><Token token={t} size="2.1rem" /></button>
           );
         })}
       </div>

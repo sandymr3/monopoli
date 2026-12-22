@@ -19,7 +19,7 @@ export function showRule(d: RuleDef, r: Rules): string {
   if (n === 0 && d.zero) return d.zero;
   return d.unit === 'money' ? money(n, r) : d.unit === 'percent' ? `${n}%` : d.unit === 'seconds' ? `${n} s` : d.unit === 'minutes' ? `${n} min` : String(n);
 }
-const matters = (d: RuleDef, r: Rules): boolean => !d.needs || r[d.needs[0]] === d.needs[1];
+const matters = (d: RuleDef, r: Rules): boolean => (!d.needs || r[d.needs[0]] === d.needs[1]) && (!d.needsAny || d.needsAny.some((k) => r[k] === true));
 
 export function RulesPanel({ rules, edit, onChange }: { rules: Rules; edit: boolean; onChange: (r: Rules) => void }) {
   const [cat, setCat] = useState<Category>('economy');
@@ -69,9 +69,9 @@ function Setting({ d, rules, edit, change }: { d: RuleDef; rules: Rules; edit: b
     <div className={cx('py-2.5', !on && 'opacity-45')} data-rule={d.key}>
       <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
         <div className="flex min-w-40 flex-1 items-center gap-1">
-          <span id={id} className={cx('text-[14.5px]', d.needs && 'pl-4')}>{d.label}</span>
+          <span id={id} className={cx('text-[14.5px]', (d.needs || d.needsAny) && 'pl-4')}>{d.label}</span>
           <button type="button" className="grid size-7 flex-none place-items-center rounded-full text-mist hover:text-paper" aria-label={`About ${d.label}`} aria-expanded={open} title={d.help} onClick={() => setOpen(!open)}><Info className="size-4" /></button>
-          {changed && <span className="chip bg-gold/15 text-goldlit" title={`Classic rule: ${showRule(d, CLASSIC)}`}>Changed</span>}
+          {changed && <span className="chip bg-gold/15 text-goldlit" title={`Classic rule: ${showRule(d, CLASSIC)}`}>House rule</span>}
         </div>
         {!edit ? (
           <span className="num font-medium">{showRule(d, rules)}</span>
@@ -85,7 +85,7 @@ function Setting({ d, rules, edit, change }: { d: RuleDef; rules: Rules; edit: b
           <NumberInput d={d} rules={rules} disabled={!on} onSet={set} />
         )}
       </div>
-      {open && <p className={cx('max-w-prose pt-0.5 pb-1 text-[13.5px] text-fog', d.needs && 'pl-4')}>{d.help} <span className="text-mist">Classic: {showRule(d, CLASSIC)}.</span></p>}
+      {open && <p className={cx('max-w-prose pt-0.5 pb-1 text-[13.5px] text-fog', (d.needs || d.needsAny) && 'pl-4')}>{d.help} <span className="text-mist">Classic: {showRule(d, CLASSIC)}.</span></p>}
     </div>
   );
 }

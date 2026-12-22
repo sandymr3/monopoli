@@ -6,7 +6,7 @@ import { Globe, Mark } from '../art/Globe.tsx';
 import { Landmark } from '../art/Landmark.tsx';
 import { mixer } from '../audio/mixer.ts';
 import { TITLE } from '../brand.ts';
-import { clockTime, cx, money } from '../lib/format.ts';
+import { clockTime, money } from '../lib/format.ts';
 import { EVENT_TEXT } from '../lib/describe.ts';
 import { useGame } from '../store/game.ts';
 import { openDialog, useUi, type DialogState } from '../store/ui.ts';
@@ -39,7 +39,7 @@ export function Match() {
       <TopBar s={s} compact={!mid} />
       <HostNotice />
       {wide ? (
-        <div className="grid min-h-0 flex-1 grid-cols-[17.5rem_minmax(0,1fr)_20rem] gap-4 px-3 pb-2">
+        <div className="grid min-h-0 flex-1 grid-cols-[clamp(17.5rem,19vw,23rem)_minmax(0,1fr)_clamp(20rem,21vw,26rem)] gap-4 px-3 pb-2">
           <div className="min-h-0 overflow-y-auto pr-0.5"><Players s={s} /></div>
           <Middle s={s} stage />
           <div className="flex min-h-0 flex-col gap-3">{side}</div>
@@ -80,7 +80,7 @@ function Centre({ s, stage }: { s: GameState; stage?: boolean }) {
       <Globe className="globe" />
       <span className="deck" style={{ background: 'linear-gradient(135deg,#d47a2a,#b3561a)', top: '4.5%', left: '4%', rotate: '-7deg' }} aria-hidden><span><Landmark i={7} />{DECK_NAMES.chance}</span></span>
       <span className="deck" style={{ background: 'linear-gradient(135deg,#33659f,#1d4372)', top: '4.5%', right: '4.8%', rotate: '6deg' }} aria-hidden><span><Landmark i={2} />{DECK_NAMES.fund}</span></span>
-      <span className="absolute left-1/2 -translate-x-1/2" style={{ top: stage ? '21%' : '30%' }} data-purse="bank"><span className="wordmark uppercase" aria-hidden>{TITLE}</span></span>
+      <span className="absolute left-1/2 -translate-x-1/2" style={{ top: stage ? '9%' : '30%' }} data-purse="bank"><span className="wordmark uppercase" aria-hidden>{TITLE}</span></span>
       <div className="absolute left-1/2 -translate-x-1/2" style={{ top: stage ? '32.5%' : '50%' }}><Dice /></div>
       {s.rules.parkingReward && <p className="num absolute left-1/2 -translate-x-1/2 rounded-full border border-[#b08a1c] bg-[#fffaf0] font-display font-semibold text-[#5c4707]" style={{ top: '7%', fontSize: '1.5cqw', padding: '.5cqw 1.4cqw' }} title="Free Parking jackpot">Jackpot {money(s.pot, s.rules)}</p>}
       {stage && <div className="absolute inset-x-0 bottom-[3%] mx-auto w-[min(94%,29rem)]"><Stage /></div>}
@@ -194,7 +194,7 @@ function MobileNav({ s, seat }: { s: GameState; seat: number | null }) {
         <Dialog id={`sheet-${sheet}`} title={items.find((x) => x.id === sheet)?.name ?? ''} onClose={close} bare>
           {sheet === 'players' ? <div className="px-3 pb-4"><Players s={s} /></div>
             : sheet === 'activity' ? <Feed s={s} className="h-[70dvh]" />
-            : sheet === 'chat' ? <ChatPanel className="h-[74dvh]" />
+            : sheet === 'chat' ? <ChatPanel untitled className="h-[74dvh]" />
             : seat === null ? null
             : sheet === 'assets' ? <div className="flex flex-col gap-3 px-1 pb-4"><div className="px-2"><MyPosition s={s} seat={seat} /></div><Assets s={s} seat={seat} /></div>
             : <div className="flex flex-col pb-4"><Offers s={s} seat={seat} />{s.rules.trading && !s.over && <button type="button" className="btn btn-main mx-3" onClick={() => openDialog({ k: 'trade' })}><ArrowLeftRight />New trade</button>}</div>}

@@ -18,7 +18,7 @@ export function QrCode({ text, name }: { text: string; name: string }) {
         <rect width={path.size} height={path.size} fill="#fff" />
         <path d={path.d} fill="#101827" />
       </svg>
-      <input readOnly value={text} onFocus={(e) => e.currentTarget.select()} aria-label={name} />
+      <input className="field w-full !text-[13px]" readOnly value={text} onFocus={(e) => e.currentTarget.select()} aria-label={name} />
     </div>
   );
 }

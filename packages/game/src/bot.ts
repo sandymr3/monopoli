@@ -12,8 +12,10 @@ import {
 export interface BotMind {
   /** The last turn number in which this seat made an offer. */
   offered: Map<number, number>;
+  /** The round in which a person was last asked for a space (seat.space): bots don't nag. */
+  asked: Map<string, number>;
 }
-export const newMind = (): BotMind => ({ offered: new Map() });
+export const newMind = (): BotMind => ({ offered: new Map(), asked: new Map() });
 
 type Owners = (i: number) => number | null;
 
@@ -93,7 +95,8 @@ function bestBuild(s: GameState, p: number, keep: number): number | undefined {
 }
 
 /** Looks for a swap that completes a colour and that the other side should accept. */
-function proposal(s: GameState, p: number): Action | null {
+const ASK_AGAIN = 5;
+function proposal(s: GameState, p: number, mind: BotMind): Action | null {
   if (!s.rules.trading) return null;
   const spare = s.players[p]!.cash - reserve(s, p) * 0.5;
   let best: { t: { from: number; to: number; give: Side; want: Side }; gain: number } | null = null;
@@ -104,6 +107,8 @@ function proposal(s: GameState, p: number): Action | null {
     if (missing.length !== 1 || x === undefined) continue;
     const to = ownerOf(s, x);
     if (to === null) continue;
+    // A person gets one offer at a time, and a rest before the same request comes back.
+    if (!s.players[to]!.bot && (s.trades.some((t) => t.to === to) || s.round - (mind.asked.get(`${p}.${x}`) ?? -ASK_AGAIN) < ASK_AGAIN)) continue;
     for (const y of [null, ...mine.filter((i) => BOARD[i]!.group !== g)]) {
       const t = { from: p, to, give: { cash: 0, spaces: y === null ? [] : [y], cards: 0 }, want: { cash: 0, spaces: [x], cards: 0 } };
       // Add just enough cash (or ask for some) to make it fair to them.
@@ -119,6 +124,7 @@ function proposal(s: GameState, p: number): Action | null {
       if (!best || gain > best.gain) best = { t, gain };
     }
   }
+  if (best) mind.asked.set(`${p}.${best.t.want.spaces[0]}`, s.round);
   return best ? { t: 'offer', to: best.t.to, give: best.t.give, want: best.t.want } : null;
 }
 
@@ -161,7 +167,7 @@ export function decide(s: GameState, p: number, mind: BotMind): Action | null {
       if (redeem !== undefined && me.cash - unmortgageCost(s, redeem) > keep * 1.5) return { t: 'unmortgage', space: redeem };
       if (q.k === 'end' && mind.offered.get(p) !== s.turn.n && active(s).length > 1) {
         mind.offered.set(p, s.turn.n);
-        const t = proposal(s, p);
+        const t = proposal(s, p, mind);
         if (t) return t;
       }
       return q.k === 'roll' ? { t: 'roll' } : { t: 'end' };

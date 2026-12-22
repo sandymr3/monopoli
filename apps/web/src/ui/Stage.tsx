@@ -150,7 +150,7 @@ function Watching() {
   const p = s.players[s.turn.p]!;
   return (
     <div className="flex w-full items-center justify-between gap-3 rounded-2xl border border-mist/20 bg-navy/92 px-4 py-2.5 text-paper" data-testid="watching">
-      <p className="truncate"><b className="font-semibold">{p.name}</b> <span className="num text-fog">{dice && !dice.rolling && dice.p === p.id ? `rolled ${dice.values[0] + dice.values[1]}` : ''}</span></p>
+      <p className="truncate"><b className="font-semibold">{p.name}</b> <span className="num text-fog">{dice && !dice.rolling && dice.p === p.id ? `rolled ${dice.values[0] + dice.values[1]}` : dice?.rolling ? 'is rolling' : ''}</span></p>
       <button type="button" className={cx('btn btn-quiet btn-sm -mr-2 transition-opacity', !late && 'opacity-0')} onClick={skip}>Skip<FastForward /></button>
     </div>
   );

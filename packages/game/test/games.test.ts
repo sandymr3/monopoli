@@ -105,7 +105,7 @@ describe('garbage', () => {
       { weight: 1, arbitrary: fc.record({ t: fc.constantFrom('accept', 'reject', 'cancel'), id: fc.integer({ min: 0, max: 9 }) }) as fc.Arbitrary<Action> },
     );
     const step = fc.record({ who: fc.integer({ min: -1, max: 4 }), onTurn: fc.boolean(), a: action, dt: fc.constantFrom(0, 10, 1000, 100_000) });
-    const toggles = fc.record(Object.fromEntries(RULE_DEFS.filter((d) => d.type === 'toggle').map((d) => [d.key, fc.boolean()]))) as fc.Arbitrary<Partial<Rules>>;
+    const toggles = fc.record(Object.fromEntries(RULE_DEFS.filter((d) => d.type === 'toggle').map((d) => [d.key, fc.boolean()]))) as unknown as fc.Arbitrary<Partial<Rules>>;
     fc.assert(
       fc.property(fc.array(step, { minLength: 60, maxLength: 160 }), toggles, fc.integer(), (steps, t, seed) => {
         const draw = seeds(seed);

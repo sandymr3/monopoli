@@ -1,7 +1,7 @@
 /** Small shared pieces. */
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
-import { BOARD, groupSpaces, GROUPS, GROUP_NAMES, STATIONS, UTILITIES, type GameState } from '@meridian/game';
+import { groupSpaces, GROUPS, GROUP_NAMES, STATIONS, UTILITIES, type GameState } from '@meridian/game';
 import { inkOf, inkOfToken } from '../art/colors.ts';
 import { cx, money } from '../lib/format.ts';
 import { toast } from '../store/game.ts';
@@ -40,13 +40,13 @@ export const SETS: { key: string; name: string; spaces: readonly number[] }[] = 
 /** A tick for every property on the board, filled when this player owns it. */
 export function SetTicks({ s, p, className = '' }: { s: GameState; p: number; className?: string }) {
   return (
-    <span className={cx('flex items-end gap-[3px]', className)} aria-hidden>
+    <span className={cx('flex min-w-0 items-end gap-[3px]', className)} aria-hidden>
       {SETS.map((g) => {
         const full = g.spaces.every((i) => s.own[i]?.owner === p);
         return (
-          <span key={g.key} className={cx('flex gap-px rounded-[2px]', full && 'outline outline-1 outline-offset-1 outline-gold')}>
+          <span key={g.key} className={cx('flex min-w-0 gap-px rounded-[2px]', full && 'outline outline-1 outline-offset-1 outline-gold')}>
             {g.spaces.map((i) => (
-              <span key={i} className="h-[10px] w-[3.5px] rounded-[1px]" style={{ background: s.own[i]?.owner === p ? inkOf(i) : '#94a3b82e', boxShadow: s.own[i]?.owner === p ? 'inset 0 0 0 .5px #ffffff66' : undefined }} />
+              <span key={i} className="h-[10px] w-[3.5px] min-w-[1.5px] shrink rounded-[1px]" style={{ background: s.own[i]?.owner === p ? inkOf(i) : '#94a3b82e', boxShadow: s.own[i]?.owner === p ? 'inset 0 0 0 .5px #ffffff66' : undefined }} />
             ))}
           </span>
         );
@@ -96,4 +96,3 @@ export function Ring({ share, left, size = 44 }: { share: number; left: number; 
     </span>
   );
 }
-export const priceLine = (i: number, s: GameState): string => (BOARD[i]!.price ? money(BOARD[i]!.price, s.rules) : '');

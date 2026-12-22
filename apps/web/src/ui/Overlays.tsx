@@ -151,7 +151,7 @@ export function OfferAlert() {
   if (!t || !s || s.over) return null;
   const from = s.players[t.from]!;
   return (
-    <aside key={t.id} className="fixed right-3 bottom-20 z-30 w-[min(22rem,calc(100vw-24px))] rounded-2xl border border-gold/60 bg-navy p-3.5 shadow-2xl shadow-black/70" style={{ animation: 'rise .3s' }} aria-label="Trade offer" data-testid="offer-alert">
+    <aside key={t.id} className="fixed right-3 bottom-20 z-30 max-[899px]:top-28 max-[899px]:bottom-auto w-[min(22rem,calc(100vw-24px))] rounded-2xl border border-gold/60 bg-navy p-3.5 shadow-2xl shadow-black/70" style={{ animation: 'rise .3s' }} aria-label="Trade offer" data-testid="offer-alert">
       <div className="flex items-center gap-2.5">
         <Avatar n={from.avatar} size="2.1rem" />
         <p className="flex-1"><Handshake className="mr-1 inline size-4 text-goldlit" /><b className="font-semibold">{from.name}</b> offers a trade</p>

@@ -45,7 +45,7 @@ export function Dialog({ title, heading, id, width, onClose, footer, bare, child
           <div className="min-w-0 flex-1">{heading ?? <h2 className="text-xl">{title}</h2>}</div>
           <button type="button" className="icon-btn -mr-2" onClick={onClose} aria-label="Close"><X /></button>
         </header>
-        <div className={bare ? 'min-h-0 flex-1 overflow-y-auto' : 'min-h-0 flex-1 overflow-y-auto px-5 pb-5'} tabIndex={-1}>{children}</div>
+        <div className={bare ? 'min-h-0 flex-1 overflow-y-auto' : 'min-h-0 flex-1 overflow-y-auto px-5 pb-5'} tabIndex={0}>{children}</div>
         {footer && <footer className="hairline flex flex-wrap items-center justify-end gap-2 border-t bg-navy/80 px-5 py-3">{footer}</footer>}
       </div>
     </dialog>

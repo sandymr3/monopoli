@@ -1,7 +1,7 @@
 /** The panels beside the board: my position, the activity feed, my properties and the open offers. */
 import { ArrowDown, ArrowLeftRight, Dices, Handshake, Home, Landmark as Bank, Lock, Skull, Sparkles, Wallet, type LucideIcon } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BOARD, fullSets, owned, prompt, spaceName, standings, whyNotTrade, worth, type GameState, type Trade } from '@meridian/game';
+import { owned, spaceName, standings, worth, type GameState, type Trade } from '@meridian/game';
 import { Avatar } from '../art/Avatar.tsx';
 import { inkOfToken } from '../art/colors.ts';
 import { clockTime, count, cx, money } from '../lib/format.ts';
@@ -149,7 +149,3 @@ export function SideTabs({ s, seat }: { s: GameState; seat: number | null }) {
   );
 }
 
-/** What could be done with a property set right now: used to mark what can be developed. */
-export const developable = (s: GameState, p: number): number[] => (s.rules.building ? fullSets(s, p).flatMap((g) => BOARD.filter((x) => x.group === g).map((x) => x.i)).filter((i) => (s.own[i]?.houses ?? 5) < 5) : []);
-export const canManage = (s: GameState, p: number): boolean => { const q = prompt(s); return q.p === p && (q.k === 'roll' || q.k === 'end'); };
-export const tradeProblem = (s: GameState, t: Trade): string | null => whyNotTrade(s, t);

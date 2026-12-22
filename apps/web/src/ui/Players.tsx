@@ -65,7 +65,7 @@ const Card = memo(function Card({ s, p, mine, tx, tight }: { s: GameState; p: nu
       {!me.out && (
         <div className={cx('flex items-center justify-between gap-2', tight ? 'mt-0.5' : 'mt-1.5')}>
           <SetTicks s={s} p={p} />
-          <span className="num flex items-center gap-2 text-[12px] text-mist">
+          <span className="num flex flex-none items-center gap-1.5 text-[12px] text-mist">
             {sets > 0 && <span className="inline-flex items-center gap-0.5 text-goldlit" title="Complete colours"><Trophy className="size-3" />{sets}</span>}
             {b.houses > 0 && <span className="inline-flex items-center gap-0.5" title="Houses"><Home className="size-3" />{b.houses}</span>}
             {b.hotels > 0 && <span className="inline-flex items-center gap-0.5" title="Hotels"><Building2 className="size-3" />{b.hotels}</span>}
