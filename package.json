@@ -1,0 +1,18 @@
+{
+  "name": "meridian",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22.12" },
+  "scripts": {
+    "dev": "pnpm --filter @meridian/web dev",
+    "build": "pnpm --filter @meridian/web build",
+    "preview": "pnpm --filter @meridian/web preview",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "e2e": "pnpm --filter @meridian/web e2e",
+    "balance": "node tools/balance.ts",
+    "verify": "pnpm typecheck && pnpm test && pnpm build && node tools/bundle-budget.mjs && pnpm e2e"
+  },
+  "devDependencies": { "typescript": "7.1.2" }
+}

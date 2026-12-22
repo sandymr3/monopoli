@@ -1,0 +1,10 @@
+{
+  "name": "@meridian/net",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { ".": "./src/index.ts" },
+  "scripts": { "typecheck": "tsc -p tsconfig.json", "test": "vitest run" },
+  "dependencies": { "@meridian/game": "workspace:*" },
+  "devDependencies": { "@types/node": "22.19.3", "typescript": "7.1.2", "vitest": "5.1.2" }
+}
