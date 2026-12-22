@@ -70,8 +70,10 @@ validation and presets are all made from that list. The name is in `apps/web/src
 
 It is a static site: `pnpm build` writes `apps/web/dist`.
 
-- **Vercel:** import the repository. `vercel.json` has the settings.
-- **Cloudflare Pages:** build command `pnpm build`, output directory `apps/web/dist`.
+- **Vercel:** import the repository and leave the build settings alone. It works with the root directory
+  set to the repository or to `apps/web`: each has a `vercel.json` with the right output folder.
+- **Cloudflare Pages:** root directory left empty, build command `pnpm build`, output directory
+  `apps/web/dist`.
 - **Anywhere else:** serve `apps/web/dist` over HTTPS from the root of a domain.
 
 Browsers connect directly to each other. When two players can't, their messages go through another
