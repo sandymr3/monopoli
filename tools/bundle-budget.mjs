@@ -1,7 +1,7 @@
 /**
- * The bundle budgets (docs/roadmap.md NFR), checked in CI after `pnpm build`:
+ * The bundle budgets checked in CI after `pnpm build`:
  * - initial JS: what the first page load downloads, i.e. the entry and its static imports
- * - all JS: the same plus every lazy chunk (networking, Customise, Settings)
+ * - all JS: the same plus every lazy chunk (the network, the lobby, the match)
  * - offline: every file the installed app stores (raw bytes, no source maps)
  * Sizes come from Vite's manifest, so a lazy chunk can't pass as initial or the reverse.
  *
@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-export const BUDGET = { initial: 600 * 1024, all: 700 * 1024, offline: 8 * 1024 * 1024 };
+export const BUDGET = { initial: 200 * 1024, all: 300 * 1024, offline: 3 * 1024 * 1024 };
 
 const gz = (path) => gzipSync(readFileSync(path), { level: 9 }).length;
 
