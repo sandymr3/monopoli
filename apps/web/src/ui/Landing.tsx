@@ -1,0 +1,203 @@
+import { ArrowRight, BookOpen, ChevronLeft, ChevronRight, Dices, Download, History, Settings2, Trophy, UserRound, UsersRound, WifiOff } from 'lucide-react';
+import { useEffect, useReducer, useState } from 'react';
+import { standings } from '@meridian/game';
+import { AVATARS, cleanName, formatRoomCode, normaliseRoomCode, TOKENS } from '@meridian/net';
+import { Avatar } from '../art/Avatar.tsx';
+import { Globe, Mark } from '../art/Globe.tsx';
+import { Token, TOKEN_NAMES } from '../art/Token.tsx';
+import { TAGLINE, TITLE } from '../brand.ts';
+import { forgetMatch, keptMatches, roomLink, type Kept, type Plan } from '../net/connect.ts';
+import { savedMe, saveMe, type Me } from '../net/identity.ts';
+import { applyUpdate, canInstall, checkForUpdate, install, needsIosHint, onAppChange, updateAndRejoin, updateReady } from '../net/update.ts';
+import { useGame, type Failure } from '../store/game.ts';
+import { levelOf, useProfile } from '../store/profile.ts';
+import { enter } from '../store/session.ts';
+import { openDialog } from '../store/ui.ts';
+
+export const FAILURES: Record<Failure, [string, string]> = {
+  version: ['Different versions', 'This room runs another version of the game. Everyone should reload the page, then try again.'],
+  locked: ['The room is locked', 'Ask the host to unlock it, then try again.'],
+  full: ['The room is full', 'It already has 16 people in it.'],
+  kicked: ['You were removed', 'The host removed you from this room.'],
+  taken: ['That seat is in use', 'Your seat in this room is already connected, perhaps in another tab.'],
+  nobody: ['Nobody answered', 'No one with this code could be reached. Check the code, and that the host still has the game open.'],
+  network: ['Couldn\u2019t connect', 'The matchmaking relays couldn\u2019t be reached. Check your connection and try again.'],
+};
+
+const invited = (): string => normaliseRoomCode(new URLSearchParams(location.search).get('room') ?? '') ?? '';
+
+export function Landing() {
+  const [me, setMe] = useState<Me>(savedMe);
+  const [code, setCode] = useState(() => (invited() ? formatRoomCode(invited()) : ''));
+  const [bots, setBots] = useState(3);
+  const [kept, setKept] = useState<Kept[]>(keptMatches);
+  const failure = useGame((g) => g.failure);
+  const good = normaliseRoomCode(code);
+  const go = (plan: Plan) => {
+    const clean = { ...me, name: cleanName(me.name) };
+    // A waiting new version is applied first, so rooms rarely meet across versions.
+    if (plan.kind !== 'solo' && updateReady()) return void applyUpdate(plan.kind === 'join' ? roomLink(plan.code) : undefined).then((done) => { if (!done) void enter(plan, clean); });
+    void enter(plan, clean);
+  };
+  const change = (p: Partial<Me>) => setMe((m) => {
+    const n = { ...m, ...p };
+    saveMe({ ...n, name: cleanName(n.name) });
+    return n;
+  });
+  return (
+    <main className="table-top relative min-h-dvh overflow-x-clip">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+        <Globe className="absolute top-1/2 left-[-22rem] h-[62rem] w-[62rem] -translate-y-1/2 text-gold opacity-[0.17] max-lg:top-[-6rem] max-lg:left-1/2 max-lg:h-[44rem] max-lg:w-[44rem] max-lg:-translate-x-1/2 max-lg:translate-y-0 max-lg:opacity-[0.1]" />
+      </div>
+      <div className="relative mx-auto grid min-h-dvh max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-x-16 gap-y-8 px-5 pt-6 pb-24 lg:grid-cols-[minmax(0,1fr)_27rem]">
+        <section className="max-lg:text-center">
+          <Mark size="3rem" className="text-gold max-lg:mx-auto" />
+          <h1 className="mt-5 text-6xl leading-none font-semibold tracking-tight sm:text-7xl">{TITLE}</h1>
+          <p className="mt-4 text-xl text-fog max-lg:mx-auto">{TAGLINE}</p>
+          <p className="mt-3 max-w-md text-mist max-lg:mx-auto max-sm:hidden">
+            A property-trading board game for 2 to 8 friends, each on their own screen. No account, no download. Every dice roll is made and checked by all players together.
+          </p>
+          <nav className="mt-7 flex flex-wrap gap-2 max-lg:justify-center max-sm:mt-5" aria-label="More">
+            <button type="button" className="btn btn-line" onClick={() => openDialog({ k: 'help' })}><BookOpen />How to play</button>
+            <LevelButton />
+            <button type="button" className="btn btn-line" onClick={() => openDialog({ k: 'prefs' })}><Settings2 />Options</button>
+            <InstallButton />
+          </nav>
+        </section>
+
+        <section className="panel p-5 shadow-2xl shadow-black/50 sm:p-6" aria-label="Play">
+          {failure && <FailureNote failure={failure} code={good} />}
+          <Profile me={me} change={change} />
+          {kept.map((k) => (
+            <Resume key={k.code + k.pid} kept={k} onResume={() => go({ kind: 'resume', kept: k })} onForget={() => { forgetMatch(k.code, k.pid); setKept(keptMatches()); }} />
+          ))}
+          <form
+            className="mt-5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (good) go({ kind: 'join', code: good });
+            }}
+          >
+            <label htmlFor="code" className="eyebrow">Room code or link</label>
+            <div className="mt-1.5 flex gap-2">
+              <input
+                id="code"
+                className="field num font-display text-lg tracking-[0.12em] uppercase placeholder:tracking-normal placeholder:normal-case"
+                value={code}
+                placeholder="K7Q-X2M"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                onChange={(e) => {
+                  const m = /[?&]room=([^&#\s]+)/.exec(e.target.value);
+                  setCode(m ? m[1]! : e.target.value.slice(0, 200));
+                }}
+              />
+              <button type="submit" className={`btn ${good ? 'btn-main' : 'btn-line'} min-h-11`} disabled={!good}>Join</button>
+            </div>
+            {code.replace(/[\s-]/g, '').length >= 6 && !good && <p className="mt-1.5 text-rust" role="alert">Codes have six letters and numbers, and never use 0, 1, 2, 5, 8, B, I, L, O, S or Z.</p>}
+          </form>
+          <div className="my-5 flex items-center gap-3 text-mist before:h-px before:flex-1 before:bg-mist/20 after:h-px after:flex-1 after:bg-mist/20">or</div>
+          <button type="button" className={`btn ${good ? 'btn-line' : 'btn-main'} btn-big w-full`} onClick={() => go({ kind: 'create' })}><UsersRound />Create a room</button>
+          <div className="mt-3 flex gap-2">
+            <button type="button" className="btn btn-line btn-big flex-1" onClick={() => go({ kind: 'solo', bots })}><Dices />Quick play</button>
+            <label className="btn btn-line btn-big gap-1 px-3">
+              <span className="sr-only">Opponents in quick play</span>
+              <select className="bg-transparent text-[15px] outline-none [&>option]:bg-navy" value={bots} onChange={(e) => setBots(Number(e.target.value))}>
+                {[1, 2, 3, 4, 5, 6, 7].map((n) => <option key={n} value={n}>{n} {n === 1 ? 'bot' : 'bots'}</option>)}
+              </select>
+            </label>
+          </div>
+          <p className="mt-3 text-center text-[13px] text-mist">Quick play starts at once against bots, and works offline.</p>
+        </section>
+      </div>
+      <footer className="absolute inset-x-0 bottom-0 flex flex-wrap justify-center gap-x-5 gap-y-1 px-5 py-4 text-[13px] text-mist">
+        <span>An original game. Not affiliated with any other board game or its publisher.</span>
+        <button type="button" className="underline decoration-mist/40 underline-offset-3 hover:text-paper" onClick={() => openDialog({ k: 'credits' })}>Credits</button>
+      </footer>
+    </main>
+  );
+}
+
+function Profile({ me, change }: { me: Me; change: (p: Partial<Me>) => void }) {
+  const turn = (d: number) => change({ avatar: (me.avatar + d + AVATARS) % AVATARS });
+  return (
+    <>
+    <div className="flex items-center gap-3">
+      <button type="button" className="icon-btn -mr-2 -ml-2" aria-label="Previous avatar" onClick={() => turn(-1)}><ChevronLeft /></button>
+      <Avatar n={me.avatar} size="4.75rem" className="ring-1 ring-white/15" />
+      <button type="button" className="icon-btn -ml-2" aria-label="Next avatar" onClick={() => turn(1)}><ChevronRight /></button>
+      <div className="min-w-0 flex-1">
+        <label htmlFor="name" className="eyebrow">Your name</label>
+        <input id="name" className="field mt-1.5 font-medium" value={me.name} maxLength={16} autoComplete="nickname" onChange={(e) => change({ name: e.target.value })} />
+      </div>
+    </div>
+    <div className="mt-4 flex justify-between" role="radiogroup" aria-label="Favourite token">
+          {Array.from({ length: TOKENS }, (_, t) => (
+            <button key={t} type="button" role="radio" aria-checked={me.token === t} aria-label={TOKEN_NAMES[t]} title={TOKEN_NAMES[t]} className={`rounded-full p-0.5 transition ${me.token === t ? 'ring-2 ring-goldlit' : 'opacity-60 hover:opacity-100'}`} onClick={() => change({ token: t })}>
+              <Token token={t} size="1.9rem" />
+            </button>
+          ))}
+    </div>
+    </>
+  );
+}
+
+function Resume({ kept, onResume, onForget }: { kept: Kept; onResume: () => void; onForget: () => void }) {
+  const s = kept.saved.sync.state;
+  const others = s.players.filter((p) => p.pid !== kept.pid).map((p) => p.name);
+  const place = standings(s).findIndex((p) => s.players[p]!.pid === kept.pid) + 1;
+  return (
+    <div className="mt-4 flex items-center gap-3 rounded-xl border border-gold/35 bg-gold/8 p-3">
+      <History className="size-5 flex-none text-goldlit" />
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">{kept.solo ? 'Your solo match' : `Match ${formatRoomCode(kept.code)}`}</p>
+        <p className="truncate text-[13px] text-fog">Round {s.round}, place {place} of {s.players.length}, with {others.join(', ')}</p>
+      </div>
+      <button type="button" className="btn btn-gold btn-sm" onClick={onResume}>Continue</button>
+      <button type="button" className="text-[13px] text-mist underline underline-offset-3 hover:text-paper" onClick={onForget}>Discard</button>
+    </div>
+  );
+}
+
+function FailureNote({ failure, code }: { failure: Failure; code: string | null }) {
+  const [title, text] = FAILURES[failure];
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="mb-5 flex items-start gap-3 rounded-xl border border-rust/40 bg-rust/10 p-3" role="alert">
+      <WifiOff className="mt-0.5 size-5 flex-none text-rust" />
+      <div>
+        <p className="font-medium">{title}</p>
+        <p className="text-[13px] text-fog">{text}</p>
+        {failure === 'version' && code && (
+          <button type="button" className="btn btn-line btn-sm mt-2" disabled={busy} onClick={() => { setBusy(true); void updateAndRejoin(roomLink(code), () => true).then(() => setBusy(false)); }}>
+            {busy ? 'Looking for the newest version\u2026' : 'Update and join'}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LevelButton() {
+  const p = useProfile();
+  const l = levelOf(p.xp);
+  return (
+    <button type="button" className="btn btn-line" onClick={() => openDialog({ k: 'profile' })}>
+      {p.games ? <Trophy /> : <UserRound />}
+      {p.games ? `Level ${l.level}` : 'Your record'}
+    </button>
+  );
+}
+
+function InstallButton() {
+  const [, look] = useReducer((n: number) => n + 1, 0);
+  useEffect(() => {
+    void checkForUpdate().then(look);
+    return onAppChange(look);
+  }, []);
+  if (updateReady()) return <button type="button" className="btn btn-gold" onClick={() => void applyUpdate(undefined, () => true)}><ArrowRight />Update the game</button>;
+  if (canInstall()) return <button type="button" className="btn btn-line" onClick={() => void install()}><Download />Install</button>;
+  if (needsIosHint()) return <p className="self-center text-[13px] text-mist">To install: Share, then Add to Home Screen.</p>;
+  return null;
+}

@@ -1,1 +1,98 @@
-# monopoli
+# Meridian
+
+A property-trading board game for 2 to 8 friends, each on their own device. It runs entirely in
+the browser: there is no server, no account and nothing to install.
+
+Classic rules on an original world-cities board: auctions, trading with counteroffers, houses and
+hotels, mortgages, jail, two decks of cards and bankruptcy. The host can change more than fifty
+house rules. Bots fill empty seats, or play you offline.
+
+## Play
+
+1. **Create a room** and send the link, the QR code or the six-character code.
+2. Everyone picks a name, a portrait and a token. The host sets the house rules.
+3. **Start match.** Anyone who arrives later can watch.
+
+**Quick play** starts at once against bots and works offline.
+
+- **Dropped out?** Open the link again: your seat, cash and properties are kept.
+- **The host left?** The next player takes over in about ten seconds and the match goes on.
+- **Everyone left?** Each device keeps the match for seven days. Open the room again to continue.
+
+### House rules
+
+| Preset | What it is |
+|---|---|
+| **Fair Start** (default) | Classic rules, plus a small cash bonus for later seats, who otherwise win less ([how it was measured](docs/adr/0003-fairness.md)) |
+| Classic | The traditional rules, unchanged |
+| Short | Two properties each and a time limit |
+| Long | More cash, and no clock on decisions |
+| Custom | Anything you like, including your own cards and property names |
+
+Rules lock when the match starts. Everyone can read them, and what differs from Classic.
+
+## Develop
+
+Needs Node 22.12+ and pnpm 10.
+
+```bash
+pnpm install
+```
+
+```bash
+pnpm dev
+```
+
+| Command | What it does |
+|---|---|
+| `pnpm verify` | Everything CI runs: types, unit tests, build, size budget, browser tests |
+| `pnpm test` | Rules engine, network and app unit tests |
+| `pnpm e2e` | Browser tests on the production build |
+| `pnpm balance` | Win rate by seat over thousands of bot matches (about two minutes) |
+
+Two switches in the address help with testing: `?net=local` connects tabs of one browser with no
+network, and `?fast` removes the animation waits.
+
+### Layout
+
+| Path | What it holds |
+|---|---|
+| `packages/game` | The rules engine, bots and verified dice. No React, network, clock or `Math.random` |
+| `packages/net` | Rooms, message order, host changes, reconnecting and routing through other players |
+| `apps/web` | The app: React, the board, animation, sound |
+| `tools` | Balance simulator and size budget |
+| `docs/adr` | Why it is built this way |
+
+Every house rule is one entry in `packages/game/src/rules.ts`. The settings panel, its help text,
+validation and presets are all made from that list. The name is in `apps/web/src/brand.ts`.
+
+## Host it
+
+It is a static site: `pnpm build` writes `apps/web/dist`.
+
+- **Vercel:** import the repository. `vercel.json` has the settings.
+- **Cloudflare Pages:** build command `pnpm build`, output directory `apps/web/dist`.
+- **Anywhere else:** serve `apps/web/dist` over HTTPS from the root of a domain.
+
+Browsers connect directly to each other. When two players can't, their messages go through another
+player in the room. If some of your players can't reach anyone, add a TURN relay at build time:
+
+| Variable | Example |
+|---|---|
+| `VITE_TURN_URLS` | `turn:turn.example.com:3478,turns:turn.example.com:5349` |
+| `VITE_TURN_USERNAME`, `VITE_TURN_CREDENTIAL` | Limited credentials: they are visible in the page |
+
+## Known limits
+
+- Players find each other through public Nostr relays. If none can be reached, only bot matches work.
+- Without a TURN relay, a player on a very strict network (some offices and mobile carriers) may not
+  be able to join. They get a message saying so.
+- Names, statistics and history stay on one device, since there are no accounts.
+- It is a game among friends. Nobody can choose a roll, but [a modified copy could still
+  misbehave](docs/adr/0002-dice-and-trust.md) in small ways.
+
+## Credits
+
+Sounds by [Kenney](https://kenney.nl) (CC0), icons by [Lucide](https://lucide.dev) (ISC), type by
+Outfit and Inter (OFL). All other art was drawn for this game. Meridian is an original game and isn't
+affiliated with or endorsed by the maker of any other.
