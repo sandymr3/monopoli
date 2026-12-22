@@ -3,13 +3,13 @@ import { live, open, pair, playUntil, press, seatOf, start, toRoll, URL_FAST } f
 
 test('two people create, join, play and finish a match, and see the same result', async ({ context }) => {
   const { host, guest } = await pair(context);
-  // Poor enough for the match to end soon.
-  await host.getByLabel('Starting cash, exact').fill('300');
-  await host.getByLabel('Starting cash, exact').press('Enter');
-  await host.getByLabel('GO salary, exact').fill('0');
+  // Passing GO once or twice reaches the goal, so the dice can't make this match a long one.
+  await host.getByLabel('GO salary, exact').fill('500');
   await host.getByLabel('GO salary, exact').press('Enter');
   await host.getByRole('tab', { name: 'Length and winning' }).click();
-  await host.getByLabel('How to win', { exact: true }).selectOption('Richest at first bankruptcy');
+  await host.getByLabel('How to win', { exact: true }).selectOption('Reach a net worth');
+  await host.getByLabel('Net worth to reach').last().fill('2000');
+  await host.getByLabel('Net worth to reach').last().press('Enter');
   await expect(guest.getByText('Custom').first()).toBeVisible();
   await start(host, guest);
   await playUntil([host, guest], (s) => s.over !== null, { ms: 50_000 });
@@ -20,6 +20,17 @@ test('two people create, join, play and finish a match, and see the same result'
   // Another match in the same room.
   await host.getByRole('button', { name: 'Back to the lobby' }).click();
   await expect(guest.getByTestId('room-code')).toBeVisible();
+});
+
+test('giving up hands the match to the other player', async ({ context }) => {
+  const { host, guest } = await pair(context);
+  await start(host, guest);
+  await playUntil([host, guest], (s) => s.round >= 2);
+  await guest.getByRole('button', { name: 'Leave', exact: true }).click();
+  await guest.getByRole('button', { name: 'Give up and leave' }).click();
+  await expect(host.getByTestId('winner')).toHaveText('Harriet, you won!', { timeout: 15_000 });
+  const loser = 1 - (await seatOf(host));
+  expect((await live(host)).own.filter((o) => o?.owner === loser)).toEqual([]);
 });
 
 test('purchases and rent show the same balances on both screens', async ({ context }) => {
