@@ -83,7 +83,9 @@ export interface TableOptions {
   create?: { rules?: Rules };
   /** A match this device kept: used if nobody in the room answers. */
   saved?: Saved;
-  /** How long to look for a host before using `saved` (or giving up). */
+  /** Joining a room this person made: if nobody is there any more (they reloaded the lobby), make it again. */
+  orCreate?: { rules?: Rules };
+  /** How long to look for a host before using `saved` or `orCreate` (or giving up). */
   joinMs?: number;
   /** How long the animations of these events take: bots and the clock wait for them. */
   pace?: (ev: readonly GameEvent[]) => number;
@@ -205,15 +207,18 @@ export class Table {
     this.t.onPeerLeave((p) => this.lost(p));
     if (o.create) {
       this.role = 'host';
-      this.room = {
-        code: o.code, term: 1, host: this.t.selfId, phase: 'lobby', locked: false, nextOrder: 0, rules: cleanRules(o.create.rules ?? DEFAULT_RULES), match: 0, kicked: [], members: [],
-      };
-      this.admit(this.t.selfId, this.pid, hashHex(this.auth), o.name, o.avatar, o.token, this.chain.commitment);
+      this.open(o.create.rules);
     } else {
       this.role = 'joining';
       for (const p of this.t.peers()) this.hello(p);
     }
     this.clock.after(TICK_MS, this.tick);
+  }
+
+  private open(rules: Rules = DEFAULT_RULES): void {
+    const { o } = this;
+    this.room = { code: o.code, term: 1, host: this.t.selfId, phase: 'lobby', locked: false, nextOrder: 0, rules: cleanRules(rules), match: 0, kicked: [], members: [] };
+    this.admit(this.t.selfId, this.pid, hashHex(this.auth), o.name, o.avatar, o.token, this.chain.commitment);
   }
 
   // --- For the screens --------------------------------------------------------------------------
@@ -446,6 +451,13 @@ export class Table {
     }
     if (now - this.joinSince < (this.o.joinMs ?? 20_000)) return;
     if (this.fallback) return this.resume(this.fallback);
+    if (this.o.orCreate) {
+      this.role = 'host';
+      this.open(this.o.orCreate.rules);
+      this.emit({ t: 'role' });
+      this.emit({ t: 'room' });
+      return;
+    }
     this.reject('nobody');
   }
 
