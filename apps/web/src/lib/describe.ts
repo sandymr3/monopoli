@@ -1,6 +1,6 @@
 /** Match events in words, sorted into the kinds the activity feed can filter by. */
-import { DECK_NAMES, GROUP_NAMES, JAIL, spaceName, type EventKind, type GameEvent, type GameState, type OverReason, type PayReason, type Side } from '@meridian/game';
-import { count, money } from './format.ts';
+import { BOARDS, DECK_NAMES, groupName, JAIL, spaceName, type EventKind, type GameEvent, type GameState, type OverReason, type PayReason, type Side } from '@meridian/game';
+import { count, list, money } from './format.ts';
 
 export type FeedKind = 'move' | 'property' | 'money' | 'trade' | 'jail' | 'special' | 'out';
 export const FEED_KINDS: Record<FeedKind, string> = {
@@ -42,10 +42,10 @@ export function describe(e: GameEvent, s: GameState): Line | null {
   const at = (i: number) => spaceName(s.rules, i);
   const m = (v: number) => money(v, s.rules);
   /** A house stands on Boardwalk, but in Paris. */
-  const on = s.rules.board === 'world' ? 'in' : 'on';
+  const on = BOARDS[s.rules.board].regions ? 'in' : 'on';
   switch (e.t) {
     case 'begin': return { kind: 'special', p: null, text: `Turn order: ${e.order.map(name).join(', ')}.` };
-    case 'deal': return { kind: 'property', p: e.p, text: `${name(e.p)} was dealt ${e.spaces.map(at).join(' and ')}.` };
+    case 'deal': return { kind: 'property', p: e.p, text: `${name(e.p)} was dealt ${list(e.spaces.map(at))}.` };
     case 'roll': return { kind: 'move', p: e.p, text: `${name(e.p)} rolled ${e.dice[0]} + ${e.dice[1]}${e.dice[0] === e.dice[1] ? ', doubles' : ''}${e.why === 'utility' ? ' for the utility' : ''}.` };
     case 'move': return e.how === 'jail' ? null : { kind: 'move', p: e.p, text: `${name(e.p)} ${e.to === JAIL ? 'is just visiting' : e.how === 'back' ? 'went back to' : 'moved to'} ${at(e.to)}.` };
     case 'pay': {
@@ -61,7 +61,7 @@ export function describe(e: GameEvent, s: GameState): Line | null {
     case 'auction': return { kind: 'property', p: e.by, text: `${at(e.space)} went to auction.` };
     case 'bid': return { kind: 'property', p: e.p, text: `${name(e.p)} bid ${m(e.amount)} for ${at(e.space)}.` };
     case 'sold': return { kind: 'property', p: e.p, text: e.p === null ? `Nobody bid for ${at(e.space)}.` : `${name(e.p)} won ${at(e.space)} for ${m(e.price)}.` };
-    case 'set': return { kind: 'property', p: e.p, text: `${name(e.p)} completed the ${GROUP_NAMES[e.group]} set.` };
+    case 'set': return { kind: 'property', p: e.p, text: `${name(e.p)} completed the ${groupName(s.rules, e.group)} set.` };
     case 'build': return { kind: 'property', p: e.p, text: `${name(e.p)} built a ${e.houses === 5 ? 'hotel' : 'house'} ${on} ${at(e.space)}.` };
     case 'sell': return { kind: 'property', p: e.p, text: `${name(e.p)} sold buildings ${on} ${at(e.space)}.` };
     case 'mortgage': return { kind: 'property', p: e.p, text: `${name(e.p)} ${e.on ? 'mortgaged' : 'paid off the mortgage on'} ${at(e.space)}.` };

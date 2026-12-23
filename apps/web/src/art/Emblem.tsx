@@ -1,9 +1,11 @@
 /**
- * The game's own signs. The large one is an arch in the eight street colours, in board order, over a
- * small scene of the places on the board: on the board itself, in the board picker and on the start screen.
+ * The game's own signs. The large one is an arch in the eight street colours, in board order, over the
+ * places on the board: on the board itself, in the board picker and on the start screen.
  */
 import type { ReactNode } from 'react';
 import { GROUPS, type BoardId } from '@meridian/game';
+import india from '../photos/skyline-india.webp';
+import world from '../photos/skyline-world.webp';
 import { inkOfGroup } from './colors.ts';
 
 const point = (r: number, a: number): string => `${(120 + r * Math.cos(a)).toFixed(1)} ${(120 - r * Math.sin(a)).toFixed(1)}`;
@@ -22,6 +24,9 @@ const cabins = Array.from({ length: 10 }, (_, k) => {
   return [(120 + 25 * Math.cos(a)).toFixed(1), (82 + 25 * Math.sin(a)).toFixed(1)] as const;
 });
 const line = { fill: 'none', stroke: 'currentColor' } as const;
+
+/** Cut out and put together from the photos on the board (see photos.ts). */
+const Skyline = ({ src }: { src: string }) => <image href={src} x="40" y="41.5" width="160" height="78" />;
 
 const SCENES: Record<BoardId, ReactNode> = {
   // A pier with a big wheel, a lighthouse and beach houses: these streets belong to a town by the sea.
@@ -48,16 +53,9 @@ const SCENES: Record<BoardId, ReactNode> = {
       <path d="M52 119q5-3 10 0t10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 10 0 8-1" {...line} strokeWidth="1.8" />
     </>
   ),
-  // The globe, with a plane on its way round.
-  world: (
-    <>
-      <path d="M76 116a44 44 0 0 1 88 0" {...line} strokeWidth="2.2" />
-      <path d="M120 72v44M103 116c0-20 6-36 17-44 11 8 17 24 17 44M88 116c0-22 11-38 32-44 21 6 32 22 32 44M79 101h82M89 85h62" {...line} strokeWidth="1.1" />
-      <path d="M60 104q8-34 40-45" {...line} strokeWidth="1.5" strokeDasharray="1 4" strokeLinecap="round" />
-      <path d="M54 115.4h132v3H54z" />
-      <path transform="translate(98 45) rotate(62 12 12) scale(.52)" d="M24 3c1.9 0 3.2 2.7 3.2 5.6V18L45 28.5V33l-17.8-5.3V37l5.3 4v3.2L24 42l-8.5 2.2V41l5.3-4v-9.3L3 33v-4.5L20.8 18V8.6C20.8 5.7 22.1 3 24 3z" />
-    </>
-  ),
+  // The sights themselves: one from every country on the board, and five from India.
+  india: <Skyline src={india} />,
+  world: <Skyline src={world} />,
 };
 
 /** `waiting` runs a light along the arch. */

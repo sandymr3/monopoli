@@ -1,18 +1,18 @@
-import { AlertTriangle, ArrowLeftRight, Building2, Handshake, Minus, Plus, Scale } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, ArrowRight, Building2, Handshake, Minus, Scale } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
-  assetValue, BOARD, buildCost, fullSets, groupBuilt, housesLeft, JAIL, owned, ownerOf, priceOf, sellValue, siblings, spaceName, transferFee, unmortgageCost, whyNotBuild, whyNotMortgage, whyNotSell, whyNotTrade, whyNotUnmortgage, worth,
+  assetValue, BOARD, BOARDS, buildCost, fullSets, groupBuilt, groupName, groupSpaces, housesLeft, JAIL, owned, ownerOf, priceOf, sellValue, siblings, spaceName, transferFee, unmortgageCost, whyNotBuild, whyNotMortgage, whyNotSell, whyNotTrade, whyNotUnmortgage, worth,
   type GameState, type Side, type Trade,
 } from '@meridian/game';
 import { Avatar } from '../art/Avatar.tsx';
 import { SpaceIcon } from '../art/SpaceIcon.tsx';
 import { Token } from '../art/Token.tsx';
-import { count, cx, money } from '../lib/format.ts';
+import { count, cx, list, money } from '../lib/format.ts';
 import { useGame } from '../store/game.ts';
 import { act } from '../store/session.ts';
 import { closeDialog, openDialog } from '../store/ui.ts';
-import { Buildings, Cash, HeldCards, KEPT, setName, SETS, Swatch } from './bits.tsx';
-import { Deed, rentNow } from './Deed.tsx';
+import { Buildings, Cash, HeldCards, Hotel, House, KEPT, setName, SETS, Swatch, Thumb } from './bits.tsx';
+import { Deed, Place, rentNext, rentNow } from './Deed.tsx';
 import { Dialog } from './Dialog.tsx';
 import { WorthBar } from './Side.tsx';
 
@@ -29,11 +29,12 @@ export function PropertyActions({ s, seat, i, small }: { s: GameState; seat: num
   const whySell = whyNotSell(s, seat, i);
   const size = small ? 'btn btn-line btn-sm' : 'btn btn-line';
   const set = street && siblings(i).every((j) => ownerOf(s, j) === seat);
-  const why = set && whyBuild ? whyBuild : o.mortgaged ? whyNotUnmortgage(s, seat, i) : null;
+  const missing = siblings(i).filter((j) => ownerOf(s, j) !== seat).map((j) => spaceName(s.rules, j));
+  const why = set && whyBuild ? whyBuild : o.mortgaged ? whyNotUnmortgage(s, seat, i) : street && !set && s.rules.building ? `To build houses here you need the whole colour. ${list(missing)} ${missing.length > 1 ? 'are' : 'is'} missing.` : null;
   return (
     <div>
       <div className="flex flex-wrap gap-2">
-        {set && o.houses < 5 && <Do why={whyBuild} className={small ? size : 'btn btn-main'} onClick={() => act({ t: 'build', space: i })}><Plus />{o.houses === 4 ? 'Hotel' : 'House'} for {m(buildCost(s, i))}</Do>}
+        {set && o.houses < 5 && <Do why={whyBuild} className={small ? size : 'btn btn-main'} onClick={() => act({ t: 'build', space: i })}>{o.houses === 4 ? <Hotel /> : <House />}Build {o.houses === 4 ? 'hotel' : 'house'} for {m(buildCost(s, i))}</Do>}
         {o.houses > 0 && <Do why={whySell} className={size} onClick={() => act({ t: 'sell', space: i })}><Minus />Sell for {m(sellValue(s, i))}</Do>}
         {!small && o.houses > 0 && <Do why={null} className={size} onClick={() => act({ t: 'sellGroup', space: i })}>Sell all buildings of this colour</Do>}
         {o.mortgaged ? <Do why={whyNotUnmortgage(s, seat, i)} className={size} onClick={() => act({ t: 'unmortgage', space: i })}>Pay off {m(unmortgageCost(s, i))}</Do>
@@ -41,6 +42,56 @@ export function PropertyActions({ s, seat, i, small }: { s: GameState; seat: num
       </div>
       {!small && why && <p className="mt-2 text-[13px] text-faint">{why}</p>}
     </div>
+  );
+}
+
+/** Every colour of mine that is complete, one property under the other, and what the next house does to its rent. */
+export function BuildDialog() {
+  const s = useGame((g) => g.live)!;
+  const seat = useGame((g) => g.table?.seat ?? null)!;
+  const m = (n: number) => money(n, s.rules);
+  const bank = housesLeft(s);
+  const { street, streets, region } = BOARDS[s.rules.board];
+  const sets = fullSets(s, seat);
+  return (
+    <Dialog id="build" title="Build houses and hotels" width="36rem" onClose={closeDialog}
+      footer={
+        <>
+          <p className="num mr-auto text-[14px] text-soft">You have <b className="font-semibold text-ink">{m(s.players[seat]!.cash)}</b>. The Bank has {count(bank.houses, 'house')} and {count(bank.hotels, 'hotel')} left.</p>
+          <button type="button" className="btn btn-line" onClick={closeDialog}>Done</button>
+        </>
+      }>
+      <p className="text-soft">Every house raises the rent, and after four comes a hotel.{s.rules.evenBuilding && ` Build evenly: each ${street.toLowerCase()} of a colour gets a house before one of them gets the next.`}</p>
+      {sets.length === 0 && <p className="mt-4 rounded-xl border border-dashed border-line p-6 text-center text-soft">First you need all the {streets.toLowerCase()} of a {region ?? 'colour'}.</p>}
+      {sets.map((g) => (
+        <section key={g} className="mt-4 overflow-hidden rounded-xl border border-line" aria-label={groupName(s.rules, g)}>
+          <header className="hairline flex items-center gap-2 border-b bg-raised px-3 py-2"><Swatch i={groupSpaces(g)[0]!} /><h3 className="text-[15px]">{groupName(s.rules, g)}</h3></header>
+          <ul className="divide-y divide-line">
+            {groupSpaces(g).map((i) => {
+              const o = s.own[i]!;
+              const name = spaceName(s.rules, i);
+              const next = o.houses === 4 ? 'hotel' : 'house';
+              const why = whyNotBuild(s, seat, i);
+              const whySell = whyNotSell(s, seat, i);
+              return (
+                <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3" data-testid="site">
+                  <Thumb i={i} rules={s.rules} />
+                  <div className="min-w-0 flex-1 basis-36">
+                    <p className="flex flex-wrap items-center gap-x-2 leading-tight font-semibold">{name}<Buildings n={o.houses} /></p>
+                    <p className="num mt-0.5 flex items-center gap-1 text-[14px] text-soft">{o.mortgaged ? 'Mortgaged' : <>Rent {rentNow(s, i)}{o.houses < 5 && <><ArrowRight className="size-3.5" aria-label="then" /><b className="font-semibold text-ink">{rentNext(s, i)}</b></>}</>}</p>
+                  </div>
+                  <div className="ml-auto flex gap-2">
+                    {o.houses > 0 && <button type="button" className="btn btn-line px-3" disabled={!!whySell} title={whySell ?? undefined} aria-label={`Sell a ${o.houses === 5 ? 'hotel' : 'house'} in ${name} for ${m(sellValue(s, i))}`} onClick={() => act({ t: 'sell', space: i })}><Minus /></button>}
+                    {o.houses < 5 && <button type="button" className="btn btn-main px-3.5" disabled={!!why} aria-label={`Build a ${next} in ${name} for ${m(buildCost(s, i))}`} onClick={() => act({ t: 'build', space: i })}>{next === 'hotel' ? <Hotel /> : <House />}{next === 'hotel' ? 'Hotel' : 'House'} for {m(buildCost(s, i))}</button>}
+                  </div>
+                  {why && o.houses < 5 && <p className="basis-full text-[13px] text-faint">{why}</p>}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </Dialog>
   );
 }
 
@@ -66,7 +117,7 @@ export function SpaceDialog({ i }: { i: number }) {
   const owner = o ? s.players[o.owner]! : null;
   const price = priceOf(s, i);
   return (
-    <Dialog id="space" title={name} width="26rem" onClose={closeDialog}>
+    <Dialog id="space" title={name} cover={<Place i={i} s={s} />} width="26rem" onClose={closeDialog}>
       <Deed i={i} s={s} />
       {owner && o ? (
         <>
@@ -137,7 +188,8 @@ export function PortfolioDialog({ p }: { p: number }) {
                   const holder = o ? s.players[o.owner]! : null;
                   return (
                     <li key={i} className={cx('px-3 py-2', !have.has(i) && 'text-faint')}>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <Thumb i={i} rules={s.rules} className={have.has(i) ? '' : 'opacity-55'} />
                         <button type="button" className={cx('min-h-8 min-w-0 flex-1 truncate text-left underline pointer-coarse:min-h-11 decoration-transparent underline-offset-4 hover:decoration-edge', have.has(i) && 'font-semibold')} onClick={() => openDialog({ k: 'space', space: i })}>{spaceName(s.rules, i)}</button>
                         {o && <Buildings n={o.houses} />}
                         <span className="num text-[13px] text-soft">{!o ? `For sale, ${m(BOARD[i]!.price)}` : holder!.id !== p ? holder!.name : o.mortgaged ? 'Mortgaged' : `Rent ${rentNow(s, i)}`}</span>

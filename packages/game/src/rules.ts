@@ -3,7 +3,7 @@
  * what the network sends and the presets are all made from it, and the engine reads the same
  * object, so a setting can't be shown without being enforced.
  */
-import { BOARD, BOARD_IDS, BOARDS, OWNABLE, type BoardId } from './board.ts';
+import { BOARD, BOARD_IDS, BOARDS, GROUP_NAMES, OWNABLE, type BoardId, type Group } from './board.ts';
 import { CHANCE, cleanCard, FUND, type Card } from './cards.ts';
 
 export type WinRule = 'last' | 'networth' | 'sets' | 'firstout';
@@ -110,7 +110,7 @@ export type RuleDef =
   | (Base & { type: 'choice'; options: readonly { v: string | number; label: string }[] });
 
 export const RULE_DEFS: readonly RuleDef[] = [
-  { key: 'board', cat: 'economy', type: 'choice', style: true, label: 'Board', help: 'Which streets or cities are on the spaces. Colours, prices and rents are the same on every board.', options: BOARD_IDS.map((v) => ({ v, label: BOARDS[v].name })) },
+  { key: 'board', cat: 'economy', type: 'choice', style: true, label: 'Board', help: 'Which cities or streets are on the spaces. Colours, prices and rents are the same on every board.', options: BOARD_IDS.map((v) => ({ v, label: BOARDS[v].name })) },
   { key: 'startCash', cat: 'economy', type: 'number', min: 300, max: 10000, step: 50, unit: 'money', slider: true, label: 'Starting cash', help: 'What every player begins with. Less cash makes a sharper, shorter game.' },
   { key: 'fairStart', cat: 'economy', type: 'toggle', label: 'Fair Start bonus', help: 'Moving earlier means first pick of the properties. Later seats get a small cash bonus that evens out the odds, measured over thousands of simulated games.' },
   { key: 'goSalary', cat: 'economy', type: 'number', min: 0, max: 2000, step: 10, unit: 'money', slider: true, label: 'GO salary', help: 'Paid by the Bank each time a player passes or lands on GO.' },
@@ -143,16 +143,16 @@ export const RULE_DEFS: readonly RuleDef[] = [
   { key: 'auctionSeconds', cat: 'property', type: 'number', min: 5, max: 60, step: 1, unit: 'seconds', label: 'Auction clock', help: 'An auction ends when nobody has bid for this long.', needs: ['auctions', true] },
   { key: 'trading', cat: 'property', type: 'toggle', label: 'Trading', help: 'Players can swap properties, cash and the cards they keep.' },
   { key: 'rent', cat: 'property', type: 'toggle', label: 'Rent', help: 'Owners collect rent. Turning this off makes a gentle property race.' },
-  { key: 'setDoubles', cat: 'property', type: 'toggle', label: 'Double rent for a full set', help: 'Streets without houses charge twice the rent when one player owns the whole colour.', needs: ['rent', true] },
+  { key: 'setDoubles', cat: 'property', type: 'toggle', label: 'Double rent for a full set', help: 'When one player owns a whole colour, the properties without houses charge twice the rent.', needs: ['rent', true] },
   { key: 'pardonCards', cat: 'property', type: 'toggle', label: 'Rent Pardon cards', help: 'Each deck has one. Whoever draws it keeps it, and can use it to pay no rent once. Off: those two cards are taken out of the decks.', needs: ['rent', true] },
   { key: 'mortgages', cat: 'property', type: 'toggle', label: 'Mortgages', help: 'Properties can be mortgaged to the Bank for half their price. No rent is collected on them.' },
   { key: 'mortgageInterest', cat: 'property', type: 'number', min: 0, max: 50, step: 5, unit: 'percent', label: 'Mortgage interest', help: 'Added to the mortgage value when it is paid off.', needs: ['mortgages', true] },
   { key: 'mortgageTransferFee', cat: 'property', type: 'toggle', label: 'Interest on receiving a mortgaged property', help: 'Whoever receives a mortgaged property in a trade or bankruptcy pays the interest at once.', needs: ['mortgages', true] },
   { key: 'building', cat: 'property', type: 'toggle', label: 'Houses and hotels', help: 'Owners of a full colour can build on it.' },
-  { key: 'evenBuilding', cat: 'property', type: 'toggle', label: 'Build evenly', help: 'Streets of a colour may differ by at most one house.', needs: ['building', true] },
+  { key: 'evenBuilding', cat: 'property', type: 'toggle', label: 'Build evenly', help: 'The properties of a colour may differ by at most one house.', needs: ['building', true] },
   { key: 'buildCostPct', cat: 'property', type: 'number', min: 25, max: 300, step: 25, unit: 'percent', slider: true, label: 'Building cost', help: 'A percentage of the classic price of houses and hotels.', needs: ['building', true] },
   { key: 'houses', cat: 'property', type: 'number', min: 8, max: 88, step: 4, label: 'Houses in the Bank', help: 'When they run out, nobody can build until some are sold back.', needs: ['building', true] },
-  { key: 'hotels', cat: 'property', type: 'number', min: 0, max: 22, step: 1, label: 'Hotels in the Bank', help: 'When they run out, streets stop at four houses.', needs: ['building', true] },
+  { key: 'hotels', cat: 'property', type: 'number', min: 0, max: 22, step: 1, label: 'Hotels in the Bank', help: 'When they run out, four houses is the most a property can have.', needs: ['building', true] },
 
   { key: 'jailFee', cat: 'jail', type: 'number', min: 0, max: 500, step: 10, unit: 'money', label: 'Release fee', help: 'The price of leaving Jail without doubles or a card.' },
   { key: 'jailTries', cat: 'jail', type: 'number', min: 1, max: 5, step: 1, label: 'Tries to roll doubles', help: 'After the last failed try the fee must be paid, and the player moves by that roll.' },
@@ -182,7 +182,7 @@ export const RULE_DEFS: readonly RuleDef[] = [
 
 /** The classic rules, untouched. */
 export const CLASSIC: Rules = {
-  board: 'us',
+  board: 'world',
   startCash: 1500, fairStart: false, goSalary: 200, goDouble: false, incomeTax: 200, luxuryTax: 100, parkingReward: false, parkingBase: 0, parkingPot: true, dealCount: 0, dealBalanced: true, currency: '$',
   randomOrder: true, doublesExtra: true, doublesLimit: 3, turnSeconds: 90, timeoutSkips: false, autoRoll: false, turnNotices: true, maxTurns: 0, dropGrace: 60, dropRule: 'bot',
   buying: true, buyAfterLaps: 0, auctions: true, auctionStart: 10, auctionStep: 5, auctionSeconds: 12, trading: true, rent: true, setDoubles: true, pardonCards: false, mortgages: true, mortgageInterest: 10, mortgageTransferFee: true,
@@ -256,6 +256,8 @@ export function deckCards(r: Rules, deck: 'chance' | 'fund'): readonly Card[] {
 export const inPlay = ({ fx }: Card, r: Rules): boolean => (fx.k === 'free' ? r.jailCards : fx.k === 'pardon' ? r.pardonCards && r.rent : true);
 
 export const spaceName = (r: Pick<Rules, 'board' | 'names'>, i: number): string => r.names[i] ?? BOARD[i]!.names[r.board];
+/** What a colour is called: its country or state on a board of cities, else the colour itself. */
+export const groupName = (r: Pick<Rules, 'board'>, g: Group): string => BOARDS[r.board].regions?.[g] ?? GROUP_NAMES[g];
 
 /** What a card says on this board: its words, with the places and amounts of its own effect. */
 export function cardText({ text, fx }: Card, r: Pick<Rules, 'board' | 'names' | 'currency'>): string {

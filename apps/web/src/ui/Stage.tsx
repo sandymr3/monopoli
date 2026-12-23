@@ -2,16 +2,16 @@
 import { ArrowRight, Building2, Dices, FastForward, Gavel, Handshake, KeyRound, Lock, ShoppingBag, Ticket, Trophy } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  BOARD, GROUP_NAMES, JAIL, minBid, mayAcquire, owned, priceOf, prompt, raisable, raiseNext, sellValue, siblings, spaceName, whyNotBid, whyNotMortgage, whyNotSell, worstRent, type GameState,
+  BOARD, fullSets, groupName, groupSpaces, JAIL, minBid, mayAcquire, owned, priceOf, prompt, raisable, raiseNext, sellValue, siblings, spaceName, whyNotBid, whyNotMortgage, whyNotSell, worstRent, type GameState,
 } from '@meridian/game';
 import { Avatar } from '../art/Avatar.tsx';
-import { count, cx, money } from '../lib/format.ts';
+import { count, cx, list, money } from '../lib/format.ts';
 import { skip } from '../present/presenter.ts';
 import { useGame } from '../store/game.ts';
 import { act } from '../store/session.ts';
 import { openDialog } from '../store/ui.ts';
-import { Buildings, Ring, setName, SETS, Swatch } from './bits.tsx';
-import { Deed } from './Deed.tsx';
+import { Buildings, House, Ring, setName, SETS, Swatch } from './bits.tsx';
+import { Deed, Place } from './Deed.tsx';
 import { useClock } from './hooks.ts';
 
 function Frame({ children, className = '', gold, tall }: { children: ReactNode; className?: string; gold?: boolean; tall?: boolean }) {
@@ -31,8 +31,17 @@ function useOnce(key: string): [boolean, (f: () => void) => () => void] {
 /** What else can be done on one's own turn. The buttons for it always have the same place: under one's cash, or at the foot of a phone. */
 const also = (s: GameState): string => {
   const can = [s.rules.building && 'build', s.rules.mortgages && 'mortgage', s.rules.trading && 'trade'].filter(Boolean) as string[];
-  return can.length > 1 ? `${can.slice(0, -1).join(', ')} or ${can.at(-1)}` : (can[0] ?? 'look at your properties');
+  return list(can, 'or') || 'look at your properties';
 };
+
+/** The colours someone has all of, and that aren't full of hotels yet. */
+const sites = (s: GameState, p: number) => (s.rules.building ? fullSets(s, p).filter((g) => groupSpaces(g).some((i) => s.own[i]!.houses < 5)) : []);
+/** Says so, while nothing stands on one of them: whoever has just completed a colour may not know what it is good for. */
+function news(s: GameState, p: number): string | null {
+  const bare = sites(s, p).filter((g) => groupSpaces(g).every((i) => s.own[i]!.houses === 0)).map((g) => groupName(s.rules, g));
+  return bare.length ? `${list(bare)} ${bare.length > 1 ? 'are' : 'is'} complete: build houses there to raise the rent.` : null;
+}
+const BuildButton = ({ big }: { big?: boolean }) => <button type="button" className={cx('btn btn-line', big && 'btn-big')} onClick={() => openDialog({ k: 'build' })}><House className={big ? 'size-6' : 'size-5'} />Build</button>;
 
 /** `onBoard`: it lies on the middle of the board, instead of under or beside it. */
 export function Stage({ onBoard }: { onBoard?: boolean }) {
@@ -102,6 +111,7 @@ export function Stage({ onBoard }: { onBoard?: boolean }) {
     return (
       <Frame gold>
         <div className="buy">
+          <Place i={i} s={live} />
           <div className="buy-deed"><Deed i={i} s={live} small /></div>
           <div className="flex min-w-0 flex-col">
             <div className="buy-top">
@@ -140,6 +150,7 @@ export function Stage({ onBoard }: { onBoard?: boolean }) {
             <button type="button" className="btn btn-main" disabled={sent} onClick={once(() => act({ t: 'roll' }))}><Dices />Roll dice</button>
             {live.rules.jailPayAnytime && <button type="button" className="btn btn-line" disabled={sent || me.cash < live.rules.jailFee} onClick={once(() => act({ t: 'payJail' }))}>Pay {m(live.rules.jailFee)}</button>}
             {me.freeCards.length > 0 && <button type="button" className="btn btn-line" disabled={sent} onClick={once(() => act({ t: 'useCard' }))}><KeyRound />Use jail card</button>}
+            {sites(live, q.p).length > 0 && <BuildButton />}
           </div>
         </Frame>
       );
@@ -148,20 +159,26 @@ export function Stage({ onBoard }: { onBoard?: boolean }) {
     return (
       <Frame gold>
         <div className="flex items-center gap-3">
-          <div className="min-w-0 flex-1"><h2 className="text-lg leading-tight">{again ? 'Doubles! Roll again' : 'Your turn'}</h2><p className="text-[14px] text-soft">{again && live.turn.doubles === live.rules.doublesLimit - 1 ? 'Careful: another double sends you to Jail.' : `You can ${also(live)} first.`}</p></div>
+          <div className="min-w-0 flex-1"><h2 className="text-lg leading-tight">{again ? 'Doubles! Roll again' : 'Your turn'}</h2><p className="text-[14px] text-soft">{again && live.turn.doubles === live.rules.doublesLimit - 1 ? 'Careful: another double sends you to Jail.' : (news(live, q.p) ?? `You can ${also(live)} first.`)}</p></div>
           {ring}
         </div>
-        <button type="button" className="btn btn-main btn-big mt-3 w-full" data-testid="roll" disabled={sent} onClick={once(() => act({ t: 'roll' }))}><Dices />{live.turn.forced ? `Move ${live.turn.forced} spaces` : 'Roll dice'}</button>
+        <div className="mt-3 flex gap-2">
+          <button type="button" className="btn btn-main btn-big flex-1" data-testid="roll" disabled={sent} onClick={once(() => act({ t: 'roll' }))}><Dices />{live.turn.forced ? `Move ${live.turn.forced} spaces` : 'Roll dice'}</button>
+          {sites(live, q.p).length > 0 && <BuildButton big />}
+        </div>
       </Frame>
     );
   }
   return (
     <Frame gold>
       <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1"><h2 className="text-lg leading-tight">You are {me.jailed ? 'in Jail' : me.pos === JAIL ? 'just visiting Jail' : `on ${spaceName(live.rules, me.pos)}`}</h2><p className="text-[14px] text-soft">You can still {also(live)}.</p></div>
+        <div className="min-w-0 flex-1"><h2 className="text-lg leading-tight">You are {me.jailed ? 'in Jail' : me.pos === JAIL ? 'just visiting Jail' : `on ${spaceName(live.rules, me.pos)}`}</h2><p className="text-[14px] text-soft">{news(live, q.p) ?? `You can still ${also(live)}.`}</p></div>
         {ring}
       </div>
-      <button type="button" className="btn btn-main btn-big mt-3 w-full" data-testid="end" disabled={sent} onClick={once(() => act({ t: 'end' }))}>End turn<ArrowRight /></button>
+      <div className="mt-3 flex gap-2">
+        <button type="button" className="btn btn-main btn-big flex-1" data-testid="end" disabled={sent} onClick={once(() => act({ t: 'end' }))}>End turn<ArrowRight /></button>
+        {sites(live, q.p).length > 0 && <BuildButton big />}
+      </div>
     </Frame>
   );
 }
@@ -243,7 +260,7 @@ function DebtStage({ s, seat, ring, onBoard }: { s: GameState; seat: number; rin
   const next = lost ? null : raiseNext(s, seat);
   const advice = next?.t === 'mortgage' ? [`Mortgage ${spaceName(s.rules, next.space)}`, BOARD[next.space]!.mortgage]
     : next?.t === 'sell' ? [`Sell a ${s.own[next.space]!.houses === 5 ? 'hotel' : 'house'}: ${spaceName(s.rules, next.space)}`, sellValue(s, next.space)]
-    : next?.t === 'sellGroup' ? [`Sell all ${GROUP_NAMES[BOARD[next.space]!.group!]} buildings`, siblings(next.space).reduce((n, i) => n + s.own[i]!.houses * sellValue(s, i), 0)] : null;
+    : next?.t === 'sellGroup' ? [`Sell all ${groupName(s.rules, BOARD[next.space]!.group!)} buildings`, siblings(next.space).reduce((n, i) => n + s.own[i]!.houses * sellValue(s, i), 0)] : null;
   return (
     <Frame className="!border-bad" tall>
       <div className="flex items-center gap-3">

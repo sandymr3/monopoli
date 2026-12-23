@@ -1,7 +1,24 @@
-import { BOARD, BOARDS, buildCost, GROUP_NAMES, ownsGroup, rentFor, siblings, spaceName, type GameState } from '@meridian/game';
+import { BOARD, BOARDS, buildCost, groupName, ownsGroup, rentFor, siblings, spaceName, type GameState } from '@meridian/game';
+import type { CSSProperties } from 'react';
 import { inkOf } from '../art/colors.ts';
+import { photoOf } from '../art/photos.ts';
 import { SpaceIcon } from '../art/SpaceIcon.tsx';
 import { cx, money } from '../lib/format.ts';
+
+/** A postcard of a property: its colour, its name and where it is, and the sight it is known for, under the sky of the board. */
+export function Place({ i, s }: { i: number; s: GameState }) {
+  const sp = BOARD[i]!;
+  const name = spaceName(s.rules, i);
+  const photo = photoOf(name);
+  return (
+    <div className="place" data-photo={!!photo} style={(sp.group ? { '--tone': inkOf(i) } : {}) as CSSProperties}>
+      {photo ? <img src={photo.large} alt="" /> : <SpaceIcon i={i} board={s.rules.board} className="place-icon" />}
+      <p className="text-[14px] leading-tight">{sp.group ? groupName(s.rules, sp.group) : sp.kind === 'station' ? BOARDS[s.rules.board].station : 'Utility'}</p>
+      <h2 className="place-name">{name}</h2>
+      {photo?.sight && <p className="mt-auto pt-2 text-[13px] leading-tight">{photo.sight}</p>}
+    </div>
+  );
+}
 
 /** A property's title deed, with the rent that applies now picked out. */
 export function Deed({ i, s, small }: { i: number; s: GameState; small?: boolean }) {
@@ -22,16 +39,8 @@ export function Deed({ i, s, small }: { i: number; s: GameState; small?: boolean
         ? [1, 2, 3, 4].map((n): [string, string, boolean] => [`${n} ${n > 1 ? BOARDS[s.rules.board].stations.toLowerCase() : BOARDS[s.rules.board].station.toLowerCase()} owned`, m(25 * 2 ** (n - 1)), have === n])
         : [['1 utility owned', '4× dice', have === 1], ['Both owned', '10× dice', have === 2]];
   return (
-    <div className={cx('deed pb-2.5', small ? 'text-[13px]' : 'text-[15px]')} data-testid="deed">
-      {sp.group && <div className={cx('border-b border-keyline', small ? 'h-4' : 'h-6')} style={{ background: inkOf(i) }} aria-hidden />}
-      <div className="flex items-center gap-2 px-3.5 pt-2">
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] text-faint">{sp.group ? GROUP_NAMES[sp.group] : sp.kind === 'station' ? BOARDS[s.rules.board].station : 'Utility'}</p>
-          <p className={cx('font-display leading-tight font-semibold break-words', small ? 'text-[17px]' : 'text-[21px]')}>{spaceName(s.rules, i)}</p>
-        </div>
-        <SpaceIcon i={i} board={s.rules.board} className={cx('flex-none text-soft', small ? 'size-9' : 'size-12')} />
-      </div>
-      <dl className="num mt-1.5 px-2">
+    <div className={cx('deed py-2', small ? 'text-[13px]' : 'text-[15px]')} data-testid="deed">
+      <dl className="num px-2">
         {rows.map(([k, v, now]) => (
           <div key={k} className={cx('flex justify-between rounded px-1.5 leading-[1.55]', now && !o?.mortgaged && 'bg-highlight/22 font-semibold')}>
             <dt>{k}</dt><dd>{v}</dd>
@@ -46,3 +55,5 @@ export function Deed({ i, s, small }: { i: number; s: GameState; small?: boolean
   );
 }
 export const rentNow = (s: GameState, i: number): string => (BOARD[i]!.kind === 'utility' ? `${rentFor(s, i, { dice: 1 })}× dice` : money(rentFor(s, i, { dice: 0 }), s.rules));
+/** And with one more house. */
+export const rentNext = (s: GameState, i: number): string => rentNow({ ...s, own: s.own.map((o, j) => (o && j === i ? { ...o, houses: o.houses + 1 } : o)) }, i);

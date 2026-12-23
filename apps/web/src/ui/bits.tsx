@@ -1,9 +1,11 @@
 /** Small shared pieces. */
 import { Check, Copy, KeyRound, Ticket } from 'lucide-react';
 import { useState } from 'react';
-import { BOARDS, groupSpaces, GROUPS, GROUP_NAMES, STATIONS, UTILITIES, type GameState, type Group, type Rules } from '@meridian/game';
+import { BOARD, BOARDS, groupName, groupSpaces, GROUPS, spaceName, STATIONS, UTILITIES, type GameState, type Group, type Rules } from '@meridian/game';
 import { inkOf, inkOfToken } from '../art/colors.ts';
-import { cx, money } from '../lib/format.ts';
+import { photoOf } from '../art/photos.ts';
+import { SpaceIcon } from '../art/SpaceIcon.tsx';
+import { count, cx, money } from '../lib/format.ts';
 import { toast } from '../store/game.ts';
 import { useCount } from './hooks.ts';
 
@@ -38,7 +40,7 @@ export const SETS: readonly { key: SetKey; spaces: readonly number[] }[] = [
   { key: 'station', spaces: STATIONS },
   { key: 'utility', spaces: UTILITIES },
 ];
-export const setName = (r: Rules, key: SetKey): string => (key === 'station' ? BOARDS[r.board].stations : key === 'utility' ? 'Utilities' : GROUP_NAMES[key]);
+export const setName = (r: Rules, key: SetKey): string => (key === 'station' ? BOARDS[r.board].stations : key === 'utility' ? 'Utilities' : groupName(r, key));
 /** The sets someone has begun: a box for every property in them, filled when it is theirs, and a frame round what is complete. */
 export function SetBars({ s, p, large, className = '' }: { s: GameState; p: number; large?: boolean; className?: string }) {
   const sets = SETS.map((g) => ({ ...g, have: g.spaces.filter((i) => s.own[i]?.owner === p).length })).filter((g) => g.have > 0);
@@ -58,6 +60,12 @@ export function SetBars({ s, p, large, className = '' }: { s: GameState; p: numb
 }
 export function Swatch({ i, className = 'h-4 w-2.5' }: { i: number; className?: string }) {
   return <span className={cx('swatch', className)} style={{ '--tone': inkOf(i) } as React.CSSProperties} aria-hidden />;
+}
+/** A property at a glance: the sight it is known for, on its colour. Without a photo, just its colour or its sign. */
+export function Thumb({ i, rules, className = '' }: { i: number; rules: Rules; className?: string }) {
+  const photo = photoOf(spaceName(rules, i));
+  if (photo) return <span className={cx('thumb', className)} data-flying={!photo.sight} style={{ '--tone': inkOf(i), '--photo': `url("${photo.small}")` } as React.CSSProperties} aria-hidden />;
+  return BOARD[i]!.group ? <Swatch i={i} className={cx('h-9 w-4', className)} /> : <SpaceIcon i={i} board={rules.board} className={cx('size-8 flex-none text-soft', className)} />;
 }
 export function PlayerDot({ s, p, size = 8 }: { s: GameState; p: number; size?: number }) {
   return <span className="inline-block flex-none rounded-full" style={{ width: size, height: size, background: inkOfToken(s.players[p]!.token) }} aria-hidden />;
@@ -83,20 +91,29 @@ export function Buildings({ n, className = '' }: { n: number; className?: string
   return (
     <span className={cx('inline-flex items-center gap-0.5', className)}>
       {n === 5 ? <Hotel /> : Array.from({ length: n }, (_, k) => <House key={k} />)}
-      <span className="sr-only">{n === 5 ? 'Hotel' : `${n} houses`}</span>
+      <span className="sr-only">{n === 5 ? 'Hotel' : count(n, 'house')}</span>
     </span>
   );
 }
 export const House = ({ className = 'size-3.5' }: { className?: string }) => (
-  <svg viewBox="0 0 16 16" className={className} aria-hidden>
-    <path d="M8 1.4L15 7.6V15H1V7.6z" fill="var(--house)" stroke="var(--roof-line)" strokeWidth="1.5" strokeLinejoin="round" />
-    <path d="M6.4 14.4V10h3.2v4.4z" fill="var(--roof-line)" />
+  <svg viewBox="0 0 20 20" className={className} aria-hidden>
+    <path d="M10 1.5L19 9.3V18.7H1V9.3z" fill="var(--house)" stroke="var(--roof-line)" strokeWidth="1.9" strokeLinejoin="round" />
+    <path d="M10 2.7L18.2 9.8L16.5 11.9L10 6.3L3.5 11.9L1.8 9.8z" fill="var(--house-roof)" />
+    <path className="door" d="M7.9 17.8V12.9H12.1V17.8z" fill="var(--roof-line)" />
+  </svg>
+);
+/** Where the next house can go. */
+export const Plot = () => (
+  <svg viewBox="0 0 20 20" className="plot" aria-hidden>
+    <path d="M10 1.5L19 9.3V18.7H1V9.3z" fill="var(--roof-line)" stroke="var(--house)" strokeWidth="1.9" strokeLinejoin="round" />
+    <path d="M10 8V16M6 12H14" stroke="var(--house)" strokeWidth="2.4" strokeLinecap="round" />
   </svg>
 );
 export const Hotel = ({ className = 'h-3.5 w-5' }: { className?: string }) => (
-  <svg viewBox="0 0 23 16" className={`hotel ${className}`} aria-hidden>
-    <path d="M4 1.2h15l2.7 4.6V15H1.3V5.8z" fill="var(--hotel)" stroke="var(--roof-line)" strokeWidth="1.5" strokeLinejoin="round" />
-    <path d="M5.4 8.2v3.4M9.5 8.2v3.4M13.6 8.2v3.4M17.7 8.2v3.4" stroke="var(--roof-line)" strokeWidth="1.7" />
+  <svg viewBox="0 0 28 21" className={`hotel ${className}`} aria-hidden>
+    <path d="M5.5 1.2H22.5L27 7.8V19.8H1V7.8z" fill="var(--hotel)" stroke="var(--roof-line)" strokeWidth="1.9" strokeLinejoin="round" />
+    <path d="M6 2.1H22L26 8.2H2z" fill="var(--hotel-roof)" />
+    <path d="M4.6 10.8H8.2V14.2H4.6zM19.8 10.8H23.4V14.2H19.8zM11.5 10.8H16.5V18.9H11.5z" fill="var(--roof-line)" />
   </svg>
 );
 /** The time left, as a ring with the seconds inside. */

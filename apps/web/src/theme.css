@@ -11,6 +11,7 @@
  *   good, bad, note           words about gains, losses, and things worth noticing
  *   highlight, focus          whose turn it is and what is picked; where the keyboard is
  *   board, centre, keyline    the paper of the board, its middle, and the lines printed on it
+ *   sky-share                 how much of its street's colour is in the sky behind a photo
  *   g-*, p-*                  the eight streets, and the eight players
  */
 :root,
@@ -34,6 +35,7 @@
   --highlight: #a9761b;
   --focus: #1f5f9c;
   --board: #e9ece0;
+  --sky-share: 26%;
   --centre: #e3e7da;
   --keyline: #5d6a65;
   --shade: rgb(47 58 55 / 0.3);
@@ -64,6 +66,7 @@
   --highlight: #d0a957;
   --focus: #9ccaf0;
   --board: #3b4344;
+  --sky-share: 20%;
   --centre: #353d3e;
   --keyline: #9da59d;
   --shade: rgb(0 0 0 / 0.5);
@@ -94,6 +97,7 @@
   --highlight: #a86a18;
   --focus: #1f5f9c;
   --board: #efe4d0;
+  --sky-share: 24%;
   --centre: #eaddc6;
   --keyline: #77654f;
   --shade: rgb(67 53 42 / 0.3);
@@ -125,6 +129,7 @@
   --highlight: #8a5a00;
   --focus: #0047b3;
   --board: #ffffff;
+  --sky-share: 20%;
   --centre: #ffffff;
   --keyline: #000000;
   --shade: rgb(0 0 0 / 0.35);
@@ -159,7 +164,9 @@
   --on-token: #ffffff;
   /* The same in every look: buildings, and the backs of the cards. */
   --house: #2f8f63;
+  --house-roof: #1d6244;
   --hotel: #c5362d;
+  --hotel-roof: #8a1f1a;
   --roof-line: #fbfaf3;
   --chance: #a8541c;
   --chest: #2f6190;

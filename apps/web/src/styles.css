@@ -153,7 +153,7 @@
 
 .calm *, .calm *::before { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }
 @keyframes rise { from { opacity: 0; transform: translateY(18px) scale(0.985); } }
 @keyframes fade { from { opacity: 0; } }

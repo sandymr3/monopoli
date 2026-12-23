@@ -6,9 +6,9 @@ import { leave } from './store/session.ts';
 import { useUi, type DialogState } from './store/ui.ts';
 import { Landing } from './ui/Landing.tsx';
 import { LookDialog } from './ui/LookDialog.tsx';
-import { CreditsDialog, HelpDialog, LeaveDialog, PrefsDialog, ProfileDialog, ProofsDialog, RulesDialog } from './ui/MoreDialogs.tsx';
+import { HelpDialog, LeaveDialog, PrefsDialog, ProfileDialog, ProofsDialog, RulesDialog } from './ui/MoreDialogs.tsx';
 import { Reactions, Toasts } from './ui/Overlays.tsx';
-import { OfferDialog, PortfolioDialog, SpaceDialog, TradeDialog } from './ui/PropertyDialogs.tsx';
+import { BuildDialog, OfferDialog, PortfolioDialog, SpaceDialog, TradeDialog } from './ui/PropertyDialogs.tsx';
 
 // Fetched while people read the start screen.
 const loadLobby = () => import('./ui/Lobby.tsx');
@@ -17,6 +17,7 @@ const loadSummary = () => import('./ui/Summary.tsx');
 const Lobby = lazy(() => loadLobby().then((m) => ({ default: m.Lobby })));
 const Match = lazy(() => loadMatch().then((m) => ({ default: m.Match })));
 const SummaryDialog = lazy(() => loadSummary().then((m) => ({ default: m.SummaryDialog })));
+const CreditsDialog = lazy(() => import('./ui/Credits.tsx').then((m) => ({ default: m.CreditsDialog })));
 
 export function App() {
   const screen = useGame((g) => g.screen);
@@ -68,6 +69,7 @@ function One({ d }: { d: DialogState }) {
   switch (d.k) {
     case 'space': return <SpaceDialog key={d.space} i={d.space} />;
     case 'portfolio': return <PortfolioDialog key={d.p} p={d.p} />;
+    case 'build': return <BuildDialog />;
     case 'trade': return <TradeDialog d={d} />;
     case 'offer': return <OfferDialog id={d.id} />;
     case 'proofs': return <ProofsDialog />;

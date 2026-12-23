@@ -120,16 +120,16 @@ const mine = (s: GameState, p: number, i: number) => (isOwnable(i) && ownerOf(s,
 
 export function whyNotBuild(s: GameState, p: number, i: number, ignoreTurn = false): string | null {
   const sp = BOARD[i];
-  if (!sp || sp.kind !== 'street') return 'Only streets can be built on.';
+  if (!sp || sp.kind !== 'street') return 'Nothing can be built here.';
   if (!s.rules.building) return 'Building is turned off in this room.';
   const m = mine(s, p, i);
   if (m) return m;
-  if (!ownsGroup(s, p, sp.group!)) return 'You need every street of this colour first.';
+  if (!ownsGroup(s, p, sp.group!)) return 'You need the whole colour first.';
   const g = groupSpaces(sp.group!);
   if (g.some((j) => s.own[j]!.mortgaged)) return 'Pay off the mortgages in this colour first.';
   const h = s.own[i]!.houses;
   if (h === 5) return 'It already has a hotel.';
-  if (s.rules.evenBuilding && g.some((j) => s.own[j]!.houses < h)) return 'Build evenly: the other streets of this colour come first.';
+  if (s.rules.evenBuilding && g.some((j) => s.own[j]!.houses < h)) return 'Build evenly: the others of this colour come first.';
   const left = housesLeft(s);
   if (h < 4 && left.houses < 1) return 'The Bank has no houses left.';
   if (h === 4 && left.hotels < 1) return 'The Bank has no hotels left.';
@@ -148,7 +148,7 @@ export function whyNotSell(s: GameState, p: number, i: number): string | null {
   if (m) return m;
   const h = s.own[i]!.houses;
   if (h === 0) return 'There is nothing to sell here.';
-  if (s.rules.evenBuilding && groupSpaces(BOARD[i]!.group!).some((j) => s.own[j]!.houses > h)) return 'Sell evenly: the taller streets of this colour come first.';
+  if (s.rules.evenBuilding && groupSpaces(BOARD[i]!.group!).some((j) => s.own[j]!.houses > h)) return 'Sell evenly: those with more houses come first.';
   if (h === 5 && housesLeft(s).houses < 4) return 'The Bank is short of houses to swap the hotel for. You can still sell every building of this colour at once.';
   return canRaise(s, p);
 }
@@ -201,7 +201,7 @@ function whyNotSide(s: GameState, p: number, x: Side): string | null {
   if (new Set(x.spaces).size !== x.spaces.length) return 'That offer isn\u2019t valid.';
   for (const i of x.spaces) {
     if (!isOwnable(i) || ownerOf(s, i) !== p) return `${who.name} doesn\u2019t own everything in the offer.`;
-    if (BOARD[i]!.group && groupBuilt(s, i)) return 'Buildings of a colour must be sold before its streets are traded.';
+    if (BOARD[i]!.group && groupBuilt(s, i)) return 'Sell the buildings of a colour before you trade any of it.';
   }
   if (x.cards > who.freeCards.length) return `${who.name} doesn\u2019t have that many jail cards.`;
   if (x.pardons > who.pardons.length) return `${who.name} doesn\u2019t have that many Rent Pardon cards.`;

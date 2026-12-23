@@ -2,7 +2,7 @@
 import { AlertTriangle, Handshake, Info, Lock, Skull, Sparkles, Ticket, Trophy, X } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { DECK_NAMES, GROUP_NAMES, spaceName } from '@meridian/game';
+import { BOARDS, DECK_NAMES, groupName, groupSpaces, spaceName } from '@meridian/game';
 import { Avatar } from '../art/Avatar.tsx';
 import { inkOfGroup } from '../art/colors.ts';
 import { Mark } from '../art/Emblem.tsx';
@@ -104,7 +104,7 @@ export function Centrepiece() {
   switch (banner.k) {
     case 'order': title = 'Turn order'; text = <span className="mt-1 flex flex-wrap justify-center gap-x-4 gap-y-2 [--face:1.7rem] @max-[35rem]/board:grid @max-[35rem]/board:grid-cols-[repeat(2,minmax(0,auto))] @max-[35rem]/board:gap-x-3 @max-[35rem]/board:[--face:1.35rem]">{banner.order.map((p, k) => <span key={p} className="flex min-w-0 items-center gap-1.5" style={{ animation: `rise .4s ${0.25 + k * 0.18}s both` }}><b className="num text-note">{k + 1}</b><Avatar n={s.players[p]!.avatar} size="var(--face)" /><span className="truncate">{n(p)}</span></span>)}</span>; icon = <Mark size="2rem" />; break;
     case 'event': title = EVENT_TEXT[banner.event].title; text = EVENT_TEXT[banner.event].text; break;
-    case 'set': title = `${GROUP_NAMES[banner.group]} complete`; text = `${n(banner.p)} owns every ${GROUP_NAMES[banner.group].toLowerCase()} street and can build.`; icon = <Trophy />; tone = inkOfGroup(banner.group); break;
+    case 'set': title = `${groupName(s.rules, banner.group)} complete`; text = `${n(banner.p)} owns ${groupSpaces(banner.group).length === 2 ? 'both' : 'all three'} ${BOARDS[s.rules.board].streets.toLowerCase()}${s.rules.building ? ' and can build houses' : ''}.`; icon = <Trophy />; tone = inkOfGroup(banner.group); break;
     case 'jail': title = 'Go to Jail'; text = banner.why === 'doubles' ? `${s.rules.doublesLimit === 3 ? 'Three doubles in a row' : 'Too many doubles'}. ${n(banner.p)} is locked up.` : `${n(banner.p)} is locked up.`; icon = <Lock />; tone = 'var(--soft)'; break;
     case 'pardon': title = 'Rent Pardon'; text = `${n(banner.p)} pays ${n(banner.to)} nothing for ${spaceName(s.rules, banner.space)}, and saves ${money(banner.amount, s.rules)}.`; icon = <Ticket />; tone = 'var(--good)'; break;
     case 'out': title = banner.why === 'forfeit' ? `${n(banner.p)} has left` : `${n(banner.p)} is bankrupt`; text = banner.by === null ? 'Everything goes back to the Bank.' : `${n(banner.by)} takes everything.`; icon = <Skull />; tone = 'var(--bad)'; break;

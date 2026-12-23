@@ -41,6 +41,14 @@ function lab(c: Rgb, sight: string): number[] {
   const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
   return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
 }
+/** `color-mix(in oklab, a, b share)`. */
+function mix(a: Rgb, b: Rgb, share: number): Rgb {
+  const from = lab(a, 'normal');
+  const [l, x, y] = lab(b, 'normal').map((v, i) => v * share + from[i]! * (1 - share)) as Rgb;
+  const [r, g, s] = [l + 0.3963377774 * x + 0.2158037573 * y, l - 0.1055613458 * x - 0.0638541728 * y, l - 0.0894841775 * x - 1.291485548 * y].map((v) => v ** 3) as Rgb;
+  return [4.0767416621 * r - 3.3077115913 * g + 0.2309699292 * s, -1.2684380046 * r + 2.6097574011 * g - 0.3413193965 * s, -0.0041960863 * r - 0.7034186147 * g + 1.707614701 * s]
+    .map((v) => { const c = Math.min(1, Math.max(0, v)); return c <= 0.0031308 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055; }) as Rgb;
+}
 const apart = (a: Rgb, b: Rgb, sight: string): number => { const [x, y] = [lab(a, sight), lab(b, sight)]; return Math.hypot(...x.map((v, i) => v - y[i]!)); };
 
 const TEXT = ['ink', 'soft', 'faint', 'good', 'bad', 'note'];
@@ -67,6 +75,13 @@ describe.each(LOOKS)('the look %s', (look) => {
     expect(short(['on-deck'], on('chance', 'chest'), 4.5)).toEqual([]);
     expect(short(['bill-ink'], on('bill'), 4.5)).toEqual([]);
     expect(short(['pip'], on('die'), 4.5)).toEqual([]);
+  });
+  it('has names that can be read on the sky of every colour', () => {
+    for (const colours of ['classic', 'friendly'] as const) {
+      const worn = wear(look, colours);
+      const skies = STREETS.map((g): [string, Rgb] => [`the sky of ${g}, ${colours}`, mix(rgb(worn.board!), rgb(worn[g]!), parseInt(worn['sky-share']!) / 100)]);
+      expect(short(['ink'], skies, 4.5)).toEqual([]);
+    }
   });
   it('has outlines and signs that can be seen', () => {
     expect(short(['edge'], on('surface', 'raised', 'field'), 3)).toEqual([]);
@@ -110,7 +125,7 @@ describe('the source', () => {
   it('uses only names of colours that exist', () => {
     const known = new Set([...css.matchAll(/--([\w-]+):/g)].map((m) => m[1]!));
     // Set by the elements themselves.
-    const local = /^(tone|w|s|at|hop|turn|dx|dy|spin|x|y|k|small-|rule|band|badge|gap|box|face|font-|radius-|shadow-)/;
+    const local = /^(tone|w|s|at|hop|turn|dx|dy|spin|x|y|k|small-|rule|band|badge|gap|box|face|sky$|photo|paper$|font-|radius-|shadow-)/;
     const found = files.flatMap((f) => [...read(`src/${f}`).matchAll(/var\(--([a-z][\w-]*\w)\b(?!-?\$)/g)].filter((m) => !known.has(m[1]!) && !local.test(m[1]!)).map((m) => `${f}: ${m[1]}`));
     expect(found).toEqual([]);
   });

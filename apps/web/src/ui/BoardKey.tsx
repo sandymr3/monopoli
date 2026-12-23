@@ -5,8 +5,8 @@ import { money } from '../lib/format.ts';
 import { useGame } from '../store/game.ts';
 import { blank, look, Print, type Space } from './Cell.tsx';
 
-/** One street, so that only what is being explained changes; and a token whose colour isn't its own. */
-const STREET = 19;
+/** One street, so that only what is being explained changes; and a token whose colour isn't its own. On both boards of cities this is Agra, with the Taj Mahal. */
+const STREET = 9;
 const TOKEN = 1;
 
 function Row({ rules, i, change, name, children }: { rules: Rules; i: number; change?: Partial<Space>; name: string; children: ReactNode }) {
@@ -30,9 +30,10 @@ export function BoardKey() {
   return (
     <>
       <p className="mb-5 text-soft">Tap or click any space on the board to see its rents and its owner. On a small screen the board shows only the colours: zoom in, and the names come back.</p>
-      <Group title="Streets">
+      <Group title={BOARDS[rules.board].streets}>
         <Row rules={rules} i={STREET} name="For sale">The band on top is its colour, and at the bottom is the price.</Row>
         <Row rules={rules} i={STREET} change={own} name="Owned">The disc on the band is the owner’s token.</Row>
+        <Row rules={rules} i={STREET} change={{ ...own, site: true }} name="Ready to build on">On your turn a white house marks where you can build: you own the whole colour, and have the cash.</Row>
         <Row rules={rules} i={STREET} change={{ ...own, houses: 3 }} name="With houses">Up to four. Every house raises the rent.</Row>
         <Row rules={rules} i={STREET} change={{ ...own, houses: 5 }} name="With a hotel">It replaces four houses and brings the highest rent.</Row>
         <Row rules={rules} i={STREET} change={{ ...own, mortgaged: true }} name="Mortgaged">Nobody pays rent here until the owner has paid the Bank back.</Row>

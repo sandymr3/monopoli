@@ -93,16 +93,17 @@ function Advanced({ rules, edit, change, changed, undo }: { rules: Rules; edit: 
 
 /** The names on the spaces. A board brings its usual currency with it. */
 function BoardPicker({ rules, edit, change }: { rules: Rules; edit: boolean; change: Change }) {
-  const about = (b: BoardId) => [39, 37, 24, 5].map((i) => BOARD[i]!.names[b]).join(', ');
+  // The dearest of the last four colours: the best-known names of every board.
+  const about = (b: BoardId) => `${BOARDS[b].region ? `One ${BOARDS[b].region} per colour: ` : ''}${[39, 34, 29, 24].map((i) => BOARD[i]!.names[b]).join(', ')}`;
   const money = RULE_DEFS.find((d) => d.key === 'currency') as RuleDef & { type: 'choice' };
   return (
     <>
       <h3 className="mb-2 text-[16px]" id="board-name">Board</h3>
-      <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-labelledby="board-name" onKeyDown={arrowKeys}>
+      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4" role="radiogroup" aria-labelledby="board-name" onKeyDown={arrowKeys}>
         {BOARD_IDS.map((b) => (
           <button key={b} type="button" role="radio" aria-checked={rules.board === b} tabIndex={rules.board === b ? 0 : -1} disabled={!edit && rules.board !== b} onClick={() => edit && change({ board: b, currency: BOARDS[b].currency })}
-            className="choice flex items-center gap-3 p-3 text-left sm:flex-col sm:items-stretch sm:gap-0">
-            <Emblem board={b} className="w-24 flex-none sm:mx-auto sm:mb-2.5 sm:w-full sm:max-w-36" />
+            className="choice flex items-center gap-3 p-3 text-left xl:flex-col xl:items-stretch xl:gap-0">
+            <Emblem board={b} className="w-26 flex-none xl:mx-auto xl:mb-2.5 xl:w-full xl:max-w-40" />
             <span className="block">
               <span className="font-display text-[15px] font-semibold">{BOARDS[b].name}</span>
               <span className="mt-0.5 block text-[13px] leading-snug text-soft">{about(b)}</span>

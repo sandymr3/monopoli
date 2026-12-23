@@ -1,8 +1,10 @@
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ZoomIn, ZoomOut } from 'lucide-react';
-import { BOARD, type GameState } from '@meridian/game';
+import { BOARD, BOARDS, groupName, GROUPS, groupSpaces, whyNotBuild, type GameState, type Group } from '@meridian/game';
+import { inkOfGroup } from '../art/colors.ts';
 import { Token } from '../art/Token.tsx';
-import { cellOf, spot } from '../lib/spots.ts';
+import { count } from '../lib/format.ts';
+import { cellOf, sideOf, spot } from '../lib/spots.ts';
 import { stepMs } from '../present/timing.ts';
 import { useGame } from '../store/game.ts';
 import { openDialog } from '../store/ui.ts';
@@ -14,10 +16,24 @@ const Cell = memo(function Cell({ label, ...space }: Space & { label: string }) 
   return <button type="button" {...rest} style={{ ...style, gridColumn: col + 1, gridRow: row + 1 }} aria-label={label} data-space={space.i} onClick={() => openDialog({ k: 'space', space: space.i })}><Print {...space} /></button>;
 });
 
+/** The country or state of a colour, beside its cities. The label of every city says it too. */
+function Region({ g, name }: { g: Group; name: string }) {
+  const spaces = groupSpaces(g);
+  const side = sideOf(spaces[0]!);
+  const [a, b] = [cellOf(spaces[0]!), cellOf(spaces.at(-1)!)];
+  const span = (x: number, y: number) => `${Math.min(x, y) + 1} / ${Math.max(x, y) + 2}`;
+  const place = side === 'l' || side === 'r' ? { gridColumn: side === 'l' ? 2 : 10, gridRow: span(a.row, b.row) } : { gridColumn: span(a.col, b.col), gridRow: side === 't' ? 2 : 10 };
+  return <span className="region" aria-hidden data-side={side} style={{ ...place, ['--tone' as string]: inkOfGroup(g) }}>{name}</span>;
+}
+
 export function Board({ s, children }: { s: GameState; children?: ReactNode }) {
   const landed = useGame((g) => g.landed);
   const dest = useGame((g) => g.dest);
   const current = s.begun && !s.over ? s.players[s.turn.p]!.pos : -1;
+  const { regions } = BOARDS[s.rules.board];
+  // Where I can build now. The pictures are done by then, so what is true is also what is shown.
+  const me = useGame((g) => (g.busy ? null : (g.table?.seat ?? null)));
+  const live = useGame((g) => g.live);
   const [lit, setLit] = useState<number | null>(null);
   useEffect(() => {
     if (!landed) return;
@@ -32,11 +48,13 @@ export function Board({ s, children }: { s: GameState; children?: ReactNode }) {
           const o = s.own[sp.i];
           const space = blank(s.rules, sp.i);
           const owner = o ? s.players[o.owner]! : null;
+          const site = !!sp.group && me !== null && !!live && o?.owner === me && !whyNotBuild(live, me, sp.i);
           const here = s.players.filter((p) => !p.out && p.pos === sp.i).map((p) => p.name);
-          const label = `${space.name}${space.price ? `, ${space.price}` : ''}${owner ? `, owned by ${owner.name}` : sp.price ? ', for sale' : ''}${o?.houses ? (o.houses === 5 ? ', hotel' : `, ${o.houses} houses`) : ''}${o?.mortgaged ? ', mortgaged' : ''}${here.length ? `. Here: ${here.join(', ')}` : ''}`;
-          return <Cell key={sp.i} {...space} owner={owner?.token ?? null} houses={o?.houses ?? 0} mortgaged={o?.mortgaged ?? false} label={label} lit={lit === sp.i ? 'land' : dest === sp.i ? 'dest' : current === sp.i ? 'active' : ''} />;
+          const label = `${space.name}${sp.group ? `, ${groupName(s.rules, sp.group)}` : ''}${space.price ? `, ${space.price}` : ''}${owner ? `, owned by ${owner.name}` : sp.price ? ', for sale' : ''}${o?.houses ? (o.houses === 5 ? ', hotel' : `, ${count(o.houses, 'house')}`) : ''}${o?.mortgaged ? ', mortgaged' : ''}${site ? '. You can build here' : ''}${here.length ? `. Here: ${here.join(', ')}` : ''}`;
+          return <Cell key={sp.i} {...space} owner={owner?.token ?? null} houses={o?.houses ?? 0} site={site} mortgaged={o?.mortgaged ?? false} label={label} lit={lit === sp.i ? 'land' : dest === sp.i ? 'dest' : current === sp.i ? 'active' : ''} />;
         })}
         <div className="centre">{children}</div>
+        {regions && GROUPS.map((g) => <Region key={g} g={g} name={regions[g]} />)}
       </div>
       <Pieces s={s} />
     </div>
@@ -80,7 +98,7 @@ export function ZoomBoard({ children }: { children: ReactNode }) {
   }, [pos, zoom > 1.05]);
   const gap = (e: React.TouchEvent) => Math.hypot(e.touches[0]!.clientX - e.touches[1]!.clientX, e.touches[0]!.clientY - e.touches[1]!.clientY);
   return (
-    <div className="relative">
+    <div className="zoomer">
       <div
         ref={box}
         className="aspect-square w-full overflow-auto overscroll-contain"
@@ -97,7 +115,7 @@ export function ZoomBoard({ children }: { children: ReactNode }) {
       >
         <div style={{ width: `${zoom * 100}%`, padding: 5 }}>{children}</div>
       </div>
-      <button type="button" style={zoom > 1.05 ? { right: 8, bottom: 8 } : { right: '15.5%', top: '46%' }} className="absolute z-10 grid size-11 place-items-center rounded-full border border-edge bg-raised text-ink shadow-panel" aria-label={zoom > 1.05 ? 'Show the whole board' : 'Zoom in on the board'} onClick={() => setZoom(zoom > 1.05 ? 1 : 2.2)}>{zoom > 1.05 ? <ZoomOut className="size-5" /> : <ZoomIn className="size-5" />}</button>
+      <button type="button" data-in={zoom > 1.05} className="zoom grid size-11 place-items-center rounded-full border border-edge bg-raised text-ink shadow-panel" aria-label={zoom > 1.05 ? 'Show the whole board' : 'Zoom in on the board'} onClick={() => setZoom(zoom > 1.05 ? 1 : 2.2)}>{zoom > 1.05 ? <ZoomOut className="size-5" /> : <ZoomIn className="size-5" />}</button>
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { Dialog } from './Dialog.tsx';
 
 export interface MenuItem { d: DialogState; name: string; about: string; icon: ReactNode }
 export const HELP: MenuItem = { d: { k: 'help' }, name: 'How to play', about: 'The rules, and what everything on the board means', icon: <BookOpen /> };
-export const THEME: MenuItem = { d: { k: 'look' }, name: 'Theme', about: 'Light, dark, and the colours of the streets', icon: <Palette /> };
+export const THEME: MenuItem = { d: { k: 'look' }, name: 'Theme', about: 'Light, dark, and the board colours', icon: <Palette /> };
 export const OPTIONS: MenuItem = { d: { k: 'prefs' }, name: 'Options', about: 'Sound, motion and chat', icon: <Settings2 /> };
 export const leaveItem = (what: string, about: string): MenuItem => ({ d: { k: 'leave' }, name: `Leave the ${what}`, about, icon: <LogOut /> });
 

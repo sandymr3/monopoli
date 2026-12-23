@@ -18,7 +18,7 @@ import { Dice } from './Dice.tsx';
 import { useLayout, useMedia, useSound } from './hooks.ts';
 import { HELP, ItemButton, leaveItem, MenuButton, OPTIONS, THEME, type MenuItem } from './Menu.tsx';
 import { Centrepiece, Flights, OfferAlert, OfferNotice } from './Overlays.tsx';
-import { CopyButton, Swatch } from './bits.tsx';
+import { CopyButton, Thumb } from './bits.tsx';
 import { rentNow } from './Deed.tsx';
 import { Players, PlayerStrip } from './Players.tsx';
 import { Feed, MyPosition, Offers, offersTo, SideTabs } from './Side.tsx';
@@ -125,7 +125,7 @@ function Centre({ s, stage }: { s: GameState; stage?: boolean }) {
       <div className="sign" data-purse="bank" aria-hidden><Emblem board={s.rules.board} /><span className="wordmark">{TITLE}</span><small>{BOARDS[s.rules.board].name}</small></div>
       <div className="dice-spot"><Dice /></div>
       {s.rules.parkingReward && <p className="jackpot num">Free Parking jackpot {money(s.pot, s.rules)}</p>}
-      {stage ? <div className="absolute inset-x-0 bottom-[3%] mx-auto w-[min(94%,29rem)]"><Stage onBoard /></div> : <Here s={s} />}
+      {stage ? <div className="absolute inset-x-0 bottom-[4.6%] mx-auto w-[min(90%,29rem)]"><Stage onBoard /></div> : <Here s={s} />}
       <Centrepiece />
     </>
   );
@@ -137,12 +137,13 @@ function Here({ s }: { s: GameState }) {
   const dest = useGame((g) => g.dest);
   const i = dest ?? s.auction?.space ?? s.buy ?? s.players[s.turn.p]!.pos;
   const o = s.own[i];
-  const price = BOARD[i]!.price;
+  const { price, group } = BOARD[i]!;
+  const region = group && BOARDS[s.rules.board].regions?.[group];
   return (
     <button type="button" className="here" onClick={() => openDialog({ k: 'space', space: i })}>
-      {BOARD[i]!.group ? <Swatch i={i} className="h-7 w-3.5" /> : <SpaceIcon i={i} board={s.rules.board} className="size-7 flex-none text-soft" />}
+      {price > 0 ? <Thumb i={i} rules={s.rules} /> : <SpaceIcon i={i} board={s.rules.board} className="size-7 flex-none text-soft" />}
       <span className="min-w-0">
-        <b className="block truncate font-display text-[15px] leading-tight font-semibold">{i === JAIL && !s.players[s.turn.p]!.jailed && 'Just visiting '}{spaceName(s.rules, i)}</b>
+        <b className="here-name font-display leading-tight font-semibold">{i === JAIL && !s.players[s.turn.p]!.jailed && 'Just visiting '}{spaceName(s.rules, i)}{region && <span className="here-region font-sans text-[13px] font-normal text-soft"> {region}</span>}</b>
         {price > 0 && <span className="num block truncate text-[13px] leading-tight text-soft">{o ? `${o.owner === seat ? 'Yours' : s.players[o.owner]!.name}, ${o.mortgaged ? 'mortgaged' : `rent ${rentNow(s, i)}`}` : `For sale, ${money(price, s.rules)}`}</span>}
       </span>
     </button>

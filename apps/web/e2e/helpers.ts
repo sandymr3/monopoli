@@ -52,6 +52,14 @@ export async function menu(page: Page, item: string): Promise<void> {
 export const advanced = (page: Page): Promise<void> => page.getByRole('button', { name: /^Advanced rules/ }).click();
 export type State = NonNullable<ReturnType<typeof useGame.getState>['live']>;
 export const live = (p: Page): Promise<State> => p.evaluate(() => window.game.getState().live!);
+/** Gives this page's player some streets, with so many houses on each. On their own screen only: enough to see what that looks like. */
+export const deal = (p: Page, houses: Record<number, number>): Promise<void> => p.evaluate((houses) => {
+  const g = window.game.getState();
+  const s = structuredClone(g.live!);
+  for (const [i, n] of Object.entries(houses)) s.own[Number(i)] = { owner: g.table!.seat!, houses: n, mortgaged: false, earned: 0 };
+  s.players[g.table!.seat!]!.cash = 1500;
+  window.game.setState({ live: s, shown: s });
+}, houses);
 /** It's this seat's move and rolling is all it can do. */
 export const toRoll = (s: State, p: number): boolean => s.turn.p === p && s.turn.canRoll && s.buy === null && !s.rent && !s.auction && !s.debts.length;
 export const seatOf = (p: Page): Promise<number> => p.evaluate(() => window.game.getState().table!.seat!);

@@ -3,7 +3,6 @@ import { useState, type ReactNode } from 'react';
 import { combine, type GameState } from '@meridian/game';
 import { mixer } from '../audio/mixer.ts';
 import { sfx } from '../audio/sfx.ts';
-import { TITLE } from '../brand.ts';
 import { clockTime, count, cx, money } from '../lib/format.ts';
 import { useGame } from '../store/game.ts';
 import { setPrefs, usePrefs } from '../store/prefs.ts';
@@ -38,8 +37,8 @@ function Rulebook() {
         <p>Chance and Community Chest each hold a Rent Pardon card. If you draw one, keep it: the next time you owe rent, the game asks whether to use it and pay nothing, or to pay and save it for a higher rent.</p>
       </Part>
       <Part title="Sets and buildings">
-        <p>Own every street of a colour and its bare rent doubles. You can then build houses on it, evenly, up to four on each street, and after that a hotel. Rents rise steeply from the third house.</p>
-        <p>Railroads or stations earn more the more of them you own: 25, 50, 100, then 200. Utilities charge 4 times the dice, or 10 times if you own both.</p>
+        <p>Own a whole colour and its bare rent doubles. You can then build houses on it, evenly, up to four on each property, and after that a hotel. Rents rise steeply from the third house.</p>
+        <p>Stations, railroads or airports earn more the more of them you own: 25, 50, 100, then 200. Utilities charge 4 times the dice, or 10 times if you own both.</p>
       </Part>
       <Part title="Trading"><p>Offer cash, properties, Rent Pardons and jail cards to anyone, at almost any time. The other player can accept, reject or make a counteroffer. Most matches are won with a good trade.</p></Part>
       <Part title="Running short"><p>Sell buildings for half their cost, or mortgage a property for half its price. A mortgaged property earns no rent until you pay it back with interest. If you owe more than you can raise, you are bankrupt.</p></Part>
@@ -140,22 +139,6 @@ export function LeaveDialog() {
         <button type="button" className="btn btn-main" onClick={() => leave()}><LogOut />{playing ? 'Leave and keep my seat' : 'Leave'}</button>
         {playing && <button type="button" className="btn btn-bad" onClick={forfeit}>{solo ? 'Abandon this match' : 'Give up and leave'}</button>}
         <button type="button" className="btn btn-quiet" onClick={closeDialog}>Stay</button>
-      </div>
-    </Dialog>
-  );
-}
-
-export function CreditsDialog() {
-  const a = 'text-ink underline decoration-edge underline-offset-3 hover:decoration-ink';
-  return (
-    <Dialog id="credits" title="Credits" width="32rem" onClose={closeDialog}>
-      <div className="space-y-3 text-soft">
-        <p>{TITLE} is an original game in the long tradition of property-trading board games. It isn’t affiliated with or endorsed by the maker of any of them.</p>
-        <p>The board, its drawings, the portraits, tokens and dice were made for this game.</p>
-        <p>Dice, card and chip sounds by <a className={a} href="https://kenney.nl" target="_blank" rel="noreferrer">Kenney</a> (public domain, CC0).</p>
-        <p>Icons by <a className={a} href="https://lucide.dev" target="_blank" rel="noreferrer">Lucide</a> (ISC licence).</p>
-        <p>Type: <a className={a} href="https://www.brailleinstitute.org/freefont/" target="_blank" rel="noreferrer">Atkinson Hyperlegible Next</a> by the Braille Institute, <a className={a} href="https://fonts.google.com/specimen/Bricolage+Grotesque" target="_blank" rel="noreferrer">Bricolage Grotesque</a> and <a className={a} href="https://fonts.google.com/specimen/Sofia+Sans+Condensed" target="_blank" rel="noreferrer">Sofia Sans Condensed</a> (SIL Open Font License).</p>
-        <p>Players find each other through public Nostr relays, using <a className={a} href="https://github.com/dmotz/trystero" target="_blank" rel="noreferrer">Trystero</a> (MIT licence). After that, the game runs directly between your browsers.</p>
       </div>
     </Dialog>
   );

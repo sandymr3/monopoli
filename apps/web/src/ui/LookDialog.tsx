@@ -1,4 +1,4 @@
-/** How the game looks on this device: the look, and the colours of the streets. Changes show at once. */
+/** How the game looks on this device: the look, and the colours on the board. Changes show at once. */
 import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { GROUPS } from '@meridian/game';
@@ -49,7 +49,7 @@ export function LookDialog() {
         </Choice>
         {LOOKS.map((l) => <Choice key={l} on={look === l} name={LOOK_NAMES[l]} about={ABOUT[l]} onPick={() => setPrefs({ look: l })}><span className="flex w-full"><Sample look={l} colours={colours} /></span></Choice>)}
       </div>
-      <h3 className="mt-5 mb-2 text-[16px]" id="colours-name">Street colours</h3>
+      <h3 className="mt-5 mb-2 text-[16px]" id="colours-name">Board colours</h3>
       <div className="grid gap-2.5 sm:grid-cols-2" role="radiogroup" aria-labelledby="colours-name" onKeyDown={arrowKeys}>
         {(Object.keys(COLOURS) as Prefs['colours'][]).map((c) => (
           <Choice key={c} on={colours === c} name={COLOURS[c][0]} about={COLOURS[c][1]} onPick={() => setPrefs({ colours: c })}>

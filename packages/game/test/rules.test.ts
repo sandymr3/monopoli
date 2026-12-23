@@ -18,7 +18,8 @@ describe('the board', () => {
     for (const deck of [CHANCE, FUND]) expect([deck.length, deck.findIndex((k) => k.fx.k === 'pardon')]).toEqual([17, 16]);
   });
   // Written by colour, apart from the board table, because a name in the wrong colour is what players complained about.
-  const OFFICIAL: Record<BoardId, Record<string, string[]>> = {
+  // The streets are those of the official boards; on a board of cities every colour is one country or one state.
+  const NAMES: Record<BoardId, Record<string, string[]>> = {
     us: {
       brown: ['Mediterranean Avenue', 'Baltic Avenue'], sky: ['Oriental Avenue', 'Vermont Avenue', 'Connecticut Avenue'], pink: ['St. Charles Place', 'States Avenue', 'Virginia Avenue'], orange: ['St. James Place', 'Tennessee Avenue', 'New York Avenue'],
       red: ['Kentucky Avenue', 'Indiana Avenue', 'Illinois Avenue'], yellow: ['Atlantic Avenue', 'Ventnor Avenue', 'Marvin Gardens'], green: ['Pacific Avenue', 'North Carolina Avenue', 'Pennsylvania Avenue'], navy: ['Park Place', 'Boardwalk'],
@@ -30,15 +31,20 @@ describe('the board', () => {
       station: ['King\u2019s Cross Station', 'Marylebone Station', 'Fenchurch St. Station', 'Liverpool St. Station'], utility: ['Electric Company', 'Water Works'],
     },
     world: {
-      brown: ['Gdynia', 'Taipei'], sky: ['Tokyo', 'Barcelona', 'Athens'], pink: ['Istanbul', 'Kyiv', 'Toronto'], orange: ['Rome', 'Shanghai', 'Vancouver'],
-      red: ['Sydney', 'New York', 'London'], yellow: ['Beijing', 'Hong Kong', 'Jerusalem'], green: ['Paris', 'Belgrade', 'Cape Town'], navy: ['Riga', 'Montreal'],
-      station: ['Meridian Rail', 'Meridian Cruise', 'Meridian Air', 'Meridian Space'], utility: ['Solar Energy', 'Wind Energy'],
+      Egypt: ['Luxor', 'Cairo'], India: ['Mumbai', 'Delhi', 'Agra'], Spain: ['Seville', 'Madrid', 'Barcelona'], Japan: ['Osaka', 'Kyoto', 'Tokyo'],
+      Italy: ['Pisa', 'Venice', 'Rome'], France: ['Marseille', 'Lyon', 'Paris'], UK: ['Liverpool', 'Edinburgh', 'London'], USA: ['San Francisco', 'New York'],
+      station: ['Dubai Airport', 'Changi Airport', 'Heathrow Airport', 'JFK Airport'], utility: ['Electric Company', 'Water Works'],
+    },
+    india: {
+      Telangana: ['Warangal', 'Hyderabad'], 'Uttar Pradesh': ['Lucknow', 'Varanasi', 'Agra'], Rajasthan: ['Jodhpur', 'Udaipur', 'Jaipur'], 'West Bengal': ['Darjeeling', 'Howrah', 'Kolkata'],
+      'Tamil Nadu': ['Thanjavur', 'Madurai', 'Chennai'], Karnataka: ['Hampi', 'Mysuru', 'Bengaluru'], Maharashtra: ['Nagpur', 'Pune', 'Mumbai'], Delhi: ['Old Delhi', 'New Delhi'],
+      station: ['Secunderabad Junction', 'Howrah Junction', 'Kanpur Central', 'Mumbai CSMT'], utility: ['Electric Company', 'Water Works'],
     },
   };
-  it.each(BOARD_IDS)('has every name in its official colour: %s', (board) => {
+  it.each(BOARD_IDS)('has every name in its colour: %s', (board) => {
     const got: Record<string, string[]> = {};
-    for (const i of OWNABLE) (got[BOARD[i]!.group ?? BOARD[i]!.kind] ??= []).push(spaceName({ board, names: {} }, i));
-    expect(got).toEqual(OFFICIAL[board]);
+    for (const i of OWNABLE) (got[BOARDS[board].regions?.[BOARD[i]!.group!] ?? BOARD[i]!.group ?? BOARD[i]!.kind] ??= []).push(spaceName({ board, names: {} }, i));
+    expect(got).toEqual(NAMES[board]);
     const all = Object.values(got).flat();
     expect(new Set(all).size).toBe(28);
     expect(Math.max(...all.map((n) => n.length))).toBeLessThanOrEqual(NAME_LENGTH);
@@ -192,7 +198,7 @@ describe('Jail', () => {
 describe('building', () => {
   const rich = () => grant(match(), 0, [6, 8, 9]);
   it('needs the full colour, no mortgages, and an even spread', () => {
-    expect(() => act(grant(match(), 0, [6, 8]), 0, { t: 'build', space: 6 })).toThrow(/every street/);
+    expect(() => act(grant(match(), 0, [6, 8]), 0, { t: 'build', space: 6 })).toThrow(/whole colour/);
     let s = act(rich(), 0, { t: 'build', space: 6 }).state;
     expect(s.players[0]!.cash).toBe(1450);
     expect(() => act(s, 0, { t: 'build', space: 6 })).toThrow(/evenly/);
@@ -496,7 +502,7 @@ describe('settings', () => {
     expect(r).toMatchObject({ startCash: 10000, jailTries: 1, rent: true, win: 'last', names: { 1: 'Delhi' } });
     expect(r.chanceDeck).toEqual([{ text: '<b>', fx: { k: 'cash', n: 1000 } }, { text: 'A quiet day.', fx: { k: 'cash', n: 0 } }]);
     expect(cleanRules(null)).toEqual(presetRules('fair'));
-    expect(cleanRules({ board: 'atlantis' }).board).toBe('us');
+    expect(cleanRules({ board: 'atlantis' }).board).toBe('world');
   });
   it('keeps the names the host gave, and drops those the board already has', () => {
     const long = 'A very long name for one small street';
@@ -514,8 +520,8 @@ describe('settings', () => {
     expect([id, changed.map((d) => d.label)]).toEqual(['short', ['Fair Start bonus', 'Time per decision']]);
   });
   it('opens a match kept by an older version', () => {
-    const now = act(grant(match(), 1, [3]), 0, { t: 'offer', to: 1, give: side(100), want: side(0, [3]) }).state;
-    // Without what has been added since: the choice of board, and Rent Pardon cards.
+    const now = act(grant(match({ board: 'us' }), 1, [3]), 0, { t: 'offer', to: 1, give: side(100), want: side(0, [3]) }).state;
+    // Without what has been added since: the choice of board, and Rent Pardon cards. There was only the US board then.
     const old = JSON.parse(JSON.stringify(now, (k, v: unknown) => (['board', 'pardonCards', 'pardons', 'rent'].includes(k) && typeof v !== 'boolean' ? undefined : v))) as GameState;
     delete (old.rules as Partial<Rules>).pardonCards;
     expect([old.rules.board, old.players[0]!.pardons, old.trades[0]!.give.pardons, 'rent' in old]).toEqual([undefined, undefined, undefined, false]);

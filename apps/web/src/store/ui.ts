@@ -5,6 +5,7 @@ import type { Side } from '@meridian/game';
 export type DialogState =
   | { k: 'space'; space: number }
   | { k: 'portfolio'; p: number }
+  | { k: 'build' }
   | { k: 'trade'; to?: number; want?: number[]; give?: number[]; counter?: { id: number; give: Side; want: Side } }
   | { k: 'offer'; id: number }
   | { k: 'help' }

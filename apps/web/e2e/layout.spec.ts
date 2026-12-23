@@ -1,8 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { BOARD_IDS } from '@meridian/game';
+import { BOARD, BOARD_IDS, BOARDS } from '@meridian/game';
 import { LOOKS } from '../src/store/prefs.ts';
-import { advanced, create, menu, open, playUntil, seatOf, toRoll } from './helpers.ts';
+import { advanced, create, deal, menu, open, playUntil, seatOf, toRoll } from './helpers.ts';
 
 /** Windows, and the least the board should measure in each: as much as there is with the decision in view. */
 const SIZES = {
@@ -58,7 +58,7 @@ for (const [name, [width, height, least]] of Object.entries(SIZES)) {
   });
 }
 
-test('every name on every board fits its space, whole and next to its price', async ({ browser }) => {
+test('every name on every board fits its space, whole and next to its price and its houses', async ({ browser }) => {
   test.setTimeout(120_000);
   // The last two hold the narrowest boards with names on them: a phone's board has none until it is zoomed.
   for (const [width, height] of [SIZES.desktop, SIZES.landscape, SIZES.window, [1280, 593], [595, 900]] as const) {
@@ -70,15 +70,18 @@ test('every name on every board fits its space, whole and next to its price', as
     await expect.poll(() => page.evaluate(() => window.game.getState().busy)).toBe(false);
     await page.evaluate(() => document.fonts.ready);
     for (const board of BOARD_IDS) {
-      for (const mortgaged of [false, true]) {
-        const wrong = await page.evaluate(async ({ board, mortgaged }) => {
+      for (const what of ['owned', 'four houses', 'a hotel', 'mortgaged'] as const) {
+        const wrong = await page.evaluate(async ({ board, what }) => {
           const s = structuredClone(window.game.getState().shown!);
           s.rules.board = board;
-          // Everything owned, and once everything mortgaged: the most that can stand on a space.
-          for (const el of document.querySelectorAll<HTMLElement>('.cell:is([data-kind=street], [data-kind=station], [data-kind=utility])')) s.own[Number(el.dataset.space)] = { owner: 0, houses: 0, mortgaged, earned: 0 };
+          // The same on every space at once: the most that can stand on it.
+          for (const el of document.querySelectorAll<HTMLElement>('.cell:is([data-kind=street], [data-kind=station], [data-kind=utility])')) s.own[Number(el.dataset.space)] = { owner: 0, houses: el.dataset.kind !== 'street' ? 0 : what === 'four houses' ? 4 : what === 'a hotel' ? 5 : 0, mortgaged: what === 'mortgaged', earned: 0 };
           window.game.setState({ shown: s });
           await new Promise((r) => setTimeout(r, 60));
+          // Houses drop into place.
+          while ([...document.querySelectorAll('.houses svg')].some((el) => el.getAnimations().some((a) => a.playState !== 'finished'))) await new Promise((r) => requestAnimationFrame(r));
           const found: string[] = [];
+          const over = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
           for (const cell of document.querySelectorAll<HTMLElement>('.cell')) {
             const box = cell.getBoundingClientRect();
             const parts: [string, DOMRect][] = [];
@@ -100,18 +103,63 @@ test('every name on every board fits its space, whole and next to its price', as
                 parts.push([word, new DOMRect(last.x, last.y + (last.height - size) / 2, last.width, size)]);
               }
             }
-            for (const sel of ['.price', '.badge', '.band']) for (const el of cell.querySelectorAll(sel)) parts.push([sel, el.getBoundingClientRect()]);
+            for (const sel of ['.price', '.badge', '.band', '.houses svg']) for (const el of cell.querySelectorAll(sel)) parts.push([sel, el.getBoundingClientRect()]);
             for (const [what, r] of parts) if (r.left < box.left - 0.5 || r.right > box.right + 0.5 || r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5) found.push(`${cell.ariaLabel}: ${what} sticks out`);
-            const over = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
-            for (const [k, [a, ra]] of parts.entries()) for (const [b, rb] of parts.slice(k + 1)) if (!(a === '.badge' && b === '.band') && over(ra, rb)) found.push(`${cell.ariaLabel}: ${a} over ${b}`);
+            for (const [k, [a, ra]] of parts.entries()) for (const [b, rb] of parts.slice(k + 1)) if (![a, b].includes('.band') && !(a === b && a === '.houses svg') && over(ra, rb)) found.push(`${cell.ariaLabel}: ${a} over ${b}`);
+            // The band is for the owner and the houses. Nothing else lies on it.
+            for (const [a, ra] of parts) if (!['.band', '.badge', '.houses svg'].includes(a)) for (const [b, rb] of parts) if (b === '.band' && over(ra, rb)) found.push(`${cell.ariaLabel}: ${a} over ${b}`);
+          }
+          // The country or state of a colour has its line to itself.
+          const middle = [...document.querySelectorAll('.deck, .sign, [data-testid=stage]')];
+          for (const el of document.querySelectorAll<HTMLElement>('.region')) {
+            if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1) found.push(`${el.textContent}: too long for its colour`);
+            for (const x of middle) if (over(el.getBoundingClientRect(), x.getBoundingClientRect())) found.push(`${el.textContent}: under the ${x.className}`);
           }
           return found;
-        }, { board, mortgaged });
-        expect(wrong, `${board} at ${width} x ${height}${mortgaged ? ', mortgaged' : ''}`).toEqual([]);
+        }, { board, what });
+        expect(wrong, `${board} at ${width} x ${height}, ${what}`).toEqual([]);
       }
     }
     await ctx.close();
   }
+});
+
+test('on a phone the middle of the board names every space in full', async ({ browser }) => {
+  test.setTimeout(60_000);
+  const page = await open(await browser.newContext(device(...(SIZES.phone.slice(0, 2) as [number, number]))));
+  await page.getByRole('button', { name: 'Quick play' }).click();
+  const me = await seatOf(page);
+  await playUntil([page], (s) => toRoll(s, me));
+  await expect.poll(() => page.evaluate(() => window.game.getState().busy)).toBe(false);
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [SIZES['phone in a tab'], SIZES.small, SIZES['small phone in a tab'], [320, 568]] as const) {
+    await page.setViewportSize({ width, height });
+    for (const board of BOARD_IDS) {
+      const wrong = await page.evaluate(async ({ me, board, currency, places }) => {
+        const found: string[] = [];
+        const s = structuredClone(window.game.getState().live!);
+        Object.assign(s.rules, { board, currency });
+        for (const { i, name } of places) {
+          s.players[me]!.pos = i;
+          s.own[i] = { owner: me, houses: 0, mortgaged: false, earned: 0 };
+          const now = structuredClone(s);
+          window.game.setState({ live: now, shown: now });
+          await new Promise((r) => requestAnimationFrame(r));
+          const strip = document.querySelector<HTMLElement>('.here')!;
+          const lines = [...strip.querySelectorAll<HTMLElement>('.here-name, .num')];
+          if (!lines[0]!.textContent!.startsWith(name)) found.push(`${lines[0]!.textContent} instead of ${name}`);
+          for (const el of lines) if (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 2) found.push(`${el.textContent}: cut off`);
+          for (const x of document.querySelectorAll('.dice-tray, .zoom, .wordmark, .deck')) for (const el of lines) {
+            const [a, b] = [el.getBoundingClientRect(), x.getBoundingClientRect()];
+            if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1) found.push(`${el.textContent}: under ${x.className}`);
+          }
+        }
+        return found;
+      }, { me, board, currency: BOARDS[board].currency, places: BOARD.filter((sp) => sp.price).map((sp) => ({ i: sp.i, name: sp.names[board] })) });
+      expect(wrong, `${board} at ${width} x ${height}`).toEqual([]);
+    }
+  }
+  await page.context().close();
 });
 
 test('no accessibility problems on the main screens, in any look', async ({ context }) => {
@@ -146,6 +194,12 @@ test('no accessibility problems on the main screens, in any look', async ({ cont
   }
   await page.locator('[data-space="1"]').click();
   await axe(page, 'space');
+  await page.keyboard.press('Escape');
+  // All of one country, half built: a house can go on some of it, and be sold on the rest.
+  await deal(page, { 11: 1, 13: 2, 14: 2 });
+  await axe(page, 'a complete colour');
+  await page.getByRole('button', { name: 'Build', exact: true }).click();
+  await axe(page, 'build');
 });
 
 test('a phone has no accessibility problems either, and everything on it can be hit with a finger', async ({ browser }) => {
@@ -206,6 +260,10 @@ test('a phone has no accessibility problems either, and everything on it can be 
     await page.keyboard.press('Escape');
     await expect(page.locator('dialog[open]')).toHaveCount(0);
   }
+  await deal(page, { 11: 1, 13: 2, 14: 2 });
+  await check('a complete colour');
+  await page.getByRole('button', { name: 'Build', exact: true }).click();
+  await check('Build');
   await ctx.close();
 });
 

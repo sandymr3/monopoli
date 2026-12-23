@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { advanced, live, menu, open, pair, playUntil, press, seatOf, start, toRoll, URL_FAST } from './helpers.ts';
+import { BOARD, buildCost, GROUPS, groupSpaces } from '@meridian/game';
+import { advanced, live, menu, open, pair, playUntil, press, seatOf, start, toRoll, URL_FAST, type State } from './helpers.ts';
 
 test('two people create, join, play and finish a match, and see the same result', async ({ context }) => {
   const { host, guest } = await pair(context);
@@ -116,6 +117,51 @@ test('a trade is offered, countered, confirmed and carried out', async ({ contex
   expect(after.players[g]!.cash).toBe(before.players[g]!.cash + 25);
   // One property went each way, and nothing else changed hands.
   expect(after.own.flatMap((o, i) => (o?.owner !== before.own[i]?.owner ? [`${before.own[i]?.owner}>${o?.owner}`] : [])).sort()).toEqual([`${h}>${g}`, `${g}>${h}`].sort());
+});
+
+test('whoever completes a colour gets a Build button, and builds there house by house', async ({ context }) => {
+  const { host, guest } = await pair(context);
+  // Cash enough, and some cities to begin with, so that a country is soon sold out.
+  await advanced(host);
+  for (const [rule, n] of [['Starting cash, exact', '6000'], ['Properties dealt at the start', '5']] as const) {
+    await host.getByLabel(rule, { exact: true }).fill(n);
+    await host.getByLabel(rule, { exact: true }).press('Enter');
+  }
+  await start(host, guest);
+  const [h, g] = [await seatOf(host), await seatOf(guest)];
+  // Every city of some country is sold, and the host buys those that Gustav has.
+  const sold = (s: State) => GROUPS.map(groupSpaces).find((c) => c.every((i) => s.own[i]) && new Set(c.map((i) => s.own[i]!.owner)).size > 1);
+  const s = await playUntil([host, guest], (s) => !!sold(s) && toRoll(s, h));
+  const cities = sold(s)!;
+  const name = (i: number) => BOARD[i]!.names.world;
+  const stage = host.getByTestId('stage');
+  const country = host.getByTestId('build').getByRole('region').filter({ hasText: name(cities[0]!) });
+  await host.getByRole('button', { name: 'Trade', exact: true }).first().click();
+  const box = host.getByTestId('trade');
+  await box.getByLabel('You give: exact cash').fill('900');
+  for (const i of cities.filter((i) => s.own[i]!.owner === g)) await box.getByRole('region', { name: 'Gustav gives' }).getByRole('checkbox', { name: name(i) }).check();
+  await box.getByRole('button', { name: 'Review offer' }).click();
+  await box.getByRole('button', { name: 'Send offer' }).click();
+  await guest.getByTestId('offer-alert').getByRole('button', { name: 'Review offer' }).click();
+  await guest.getByRole('button', { name: 'Accept' }).click();
+  await guest.getByRole('button', { name: 'Confirm trade' }).click();
+  // The panel says what it is good for, and a white house marks every place where one can go.
+  await expect(stage).toContainText('complete: build houses there to raise the rent.');
+  const cell = (i: number) => host.locator(`[data-space="${i}"]`);
+  for (const i of cities) await expect(cell(i).locator('.plot')).toBeVisible();
+  await expect(guest.locator('.plot')).toHaveCount(0);
+  await stage.getByRole('button', { name: 'Build', exact: true }).click();
+  const build = (i: number) => country.getByRole('button', { name: new RegExp(`^Build a house in ${name(i)} `) });
+  const before = await live(host);
+  for (const [n, i] of cities.entries()) {
+    await build(i).click();
+    await expect(cell(i)).toHaveAttribute('aria-label', /, 1 house/);
+    // Evenly: the next one there has to wait for the others.
+    await expect(build(i)).toBeEnabled({ enabled: n === cities.length - 1 });
+  }
+  await expect(cell(cities[0]!).locator('.houses svg:not(.plot)')).toHaveCount(1);
+  await expect(guest.locator(`[data-space="${cities[0]!}"]`)).toHaveAttribute('aria-label', /, 1 house/);
+  for (const page of [host, guest]) expect((await live(page)).players[h]!.cash).toBe(before.players[h]!.cash - cities.reduce((sum, i) => sum + buildCost(before, i), 0));
 });
 
 test('a reload in the middle of a match gets the seat back', async ({ context }) => {

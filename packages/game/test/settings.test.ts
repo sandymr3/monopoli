@@ -18,7 +18,7 @@ const event = (rules: Partial<Rules>) => {
 };
 
 const CASES: Record<RuleDef['key'], () => void> = {
-  board: () => expect(BOARD_IDS.map((board) => spaceName(match({ board }).rules, 39))).toEqual(['Boardwalk', 'Mayfair', 'Montreal']),
+  board: () => expect(BOARD_IDS.map((board) => spaceName(match({ board }).rules, 39))).toEqual(['New York', 'New Delhi', 'Boardwalk', 'Mayfair']),
   startCash: () => expect(match({ startCash: 900 }).players[0]!.cash).toBe(900),
   fairStart: () => {
     const s = match({ fairStart: true }, 4);

@@ -31,8 +31,8 @@ test('the board the host picks is the board everyone plays on', async ({ context
   await expect(guest.getByRole('radio', { name: /^Fair Start/ })).toHaveAttribute('aria-checked', 'true');
   await start(host, guest);
   for (const p of [host, guest]) {
-    await expect(p.getByRole('button', { name: /^Mayfair, £400, for sale/ })).toBeVisible();
-    await expect(p.getByRole('button', { name: /^Boardwalk/ })).toHaveCount(0);
+    await expect(p.getByRole('button', { name: /^Mayfair, Dark Blue, £400, for sale/ })).toBeVisible();
+    await expect(p.getByRole('button', { name: /^New York/ })).toHaveCount(0);
   }
 });
 
@@ -46,11 +46,11 @@ test('the rules that were set are the rules that are played', async ({ context }
   await host.getByRole('switch', { name: 'Auctions' }).click();
   await host.getByRole('switch', { name: 'Trading' }).click();
   await host.getByRole('button', { name: /^Property names/ }).click();
-  await host.getByLabel('Mediterranean Avenue').fill('Our Street');
+  await host.getByLabel('Luxor').fill('Our Street');
   await host.getByRole('button', { name: 'Save names' }).click();
   await start(host, guest);
   expect((await live(guest)).players.map((p) => p.cash)).toEqual([2222, 2222]);
-  await expect(guest.getByRole('button', { name: /^Our Street, \$60, for sale/ })).toBeVisible();
+  await expect(guest.getByRole('button', { name: /^Our Street, Egypt, \$60, for sale/ })).toBeVisible();
   await expect(guest.getByRole('button', { name: 'Trade', exact: true })).toHaveCount(0);
   await expect.poll(async () => { for (const p of [host, guest]) if ((await live(p)).buy === null) await press(p); return (await live(host)).buy; }, { intervals: [50] }).not.toBeNull();
   await expect.poll(async () => (await host.getByRole('button', { name: 'Don’t buy' }).count()) + (await guest.getByRole('button', { name: 'Don’t buy' }).count())).toBe(1);
