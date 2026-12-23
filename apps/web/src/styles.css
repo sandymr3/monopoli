@@ -130,5 +130,4 @@
 @keyframes blip { 0%, 60%, 100% { opacity: 0.25; } 30% { opacity: 1; } }
 @keyframes glow { 50% { box-shadow: 0 0 0 5px color-mix(in oklab, var(--highlight), transparent 80%); } }
 @keyframes spin3 { from { transform: rotateY(-90deg); } }
-@keyframes drift { to { transform: rotate(360deg); } }
 @keyframes confetti { 0% { transform: translateY(-10vh) rotate(0); opacity: 1; } 100% { transform: translateY(105vh) rotate(var(--turn, 700deg)); opacity: 0.9; } }

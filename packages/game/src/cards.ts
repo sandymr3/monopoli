@@ -13,48 +13,54 @@ export type CardEffect =
   | { k: 'repairs'; house: number; hotel: number };
 
 export interface Card {
+  /**
+   * `cardText` fills in what the effect says: {to} the place, {n} the amount or the number of spaces,
+   * {house} and {hotel} the repairs, {station} this board's word for one. So the words always match
+   * what the card does, whichever board is played and whatever its spaces are called.
+   */
   text: string;
   fx: CardEffect;
 }
 
-export const DECK_NAMES: Record<Deck, string> = { chance: 'Chance', fund: 'Community Fund' };
+export const DECK_NAMES: Record<Deck, string> = { chance: 'Chance', fund: 'Community Chest' };
 
+// A kept card is known by its place in its deck, so new cards go at the end.
 export const CHANCE: readonly Card[] = [
-  { text: 'Red carpet, no queue. Advance to GO.', fx: { k: 'goto', to: 0 } },
-  { text: 'A film crew needs you in Tokyo. Advance there.', fx: { k: 'goto', to: 39 } },
-  { text: 'Your restaurant opens in Cape Town. Advance there.', fx: { k: 'goto', to: 24 } },
-  { text: 'A trade fair begins in Cairo. Advance there.', fx: { k: 'goto', to: 11 } },
-  { text: 'Night train booked. Advance to the Savanna Line.', fx: { k: 'goto', to: 5 } },
-  { text: 'Missed your connection. Advance to the next station and pay double rent.', fx: { k: 'station' } },
-  { text: 'All flights grounded. Advance to the next station and pay double rent.', fx: { k: 'station' } },
-  { text: 'Power audit. Advance to the next utility and pay 10 times a fresh roll.', fx: { k: 'utility' } },
-  { text: 'Your shares pay out. Collect 50.', fx: { k: 'cash', n: 50 } },
-  { text: 'A building loan matures. Collect 150.', fx: { k: 'cash', n: 150 } },
-  { text: 'Caught speeding on the ring road. Pay 15.', fx: { k: 'cash', n: -15 } },
-  { text: 'Forgot your passport. Go back 3 spaces.', fx: { k: 'back', n: 3 } },
-  { text: 'Customs found the paperwork. Go directly to Jail.', fx: { k: 'jail' } },
-  { text: 'Diplomatic favour: Get Out of Jail Free. Keep it or trade it.', fx: { k: 'free' } },
-  { text: 'Storm season. Repairs cost 25 per house and 100 per hotel.', fx: { k: 'repairs', house: 25, hotel: 100 } },
-  { text: 'You are voted chair of the board. Pay every player 50.', fx: { k: 'each', n: -50 } },
+  { text: 'Green lights all the way. Advance to {to}.', fx: { k: 'goto', to: 0 } },
+  { text: 'A film crew is waiting for you. Advance to {to}.', fx: { k: 'goto', to: 39 } },
+  { text: 'Your new restaurant opens tonight. Advance to {to}.', fx: { k: 'goto', to: 24 } },
+  { text: 'A street fair begins. Advance to {to}.', fx: { k: 'goto', to: 11 } },
+  { text: 'Your ticket is booked. Advance to {to}.', fx: { k: 'goto', to: 5 } },
+  { text: 'You missed your connection. Advance to the next {station}. If someone owns it, pay double rent.', fx: { k: 'station' } },
+  { text: 'Roadworks everywhere. Advance to the next {station}. If someone owns it, pay double rent.', fx: { k: 'station' } },
+  { text: 'Time to read the meter. Advance to the next utility. If someone owns it, roll again and pay 10 times the dice.', fx: { k: 'utility' } },
+  { text: 'Your shares pay out. Collect {n}.', fx: { k: 'cash', n: 50 } },
+  { text: 'A building loan matures. Collect {n}.', fx: { k: 'cash', n: 150 } },
+  { text: 'Caught speeding on the ring road. Pay {n}.', fx: { k: 'cash', n: -15 } },
+  { text: 'Forgot your keys. Go back {n} spaces.', fx: { k: 'back', n: 3 } },
+  { text: 'The police have a few questions. Go directly to Jail.', fx: { k: 'jail' } },
+  { text: 'Someone returns a favour: Get Out of Jail Free. Keep it or trade it.', fx: { k: 'free' } },
+  { text: 'Storm season. Repairs cost {house} per house and {hotel} per hotel.', fx: { k: 'repairs', house: 25, hotel: 100 } },
+  { text: 'You are voted chair of the board. Pay every player {n}.', fx: { k: 'each', n: -50 } },
 ];
 
 export const FUND: readonly Card[] = [
-  { text: 'First in line at the border. Advance to GO.', fx: { k: 'goto', to: 0 } },
-  { text: 'A bank error lands in your favour. Collect 200.', fx: { k: 'cash', n: 200 } },
-  { text: 'You sell a painting. Collect 50.', fx: { k: 'cash', n: 50 } },
-  { text: 'Holiday savings mature. Collect 100.', fx: { k: 'cash', n: 100 } },
-  { text: 'Tax refund. Collect 20.', fx: { k: 'cash', n: 20 } },
-  { text: 'Life insurance pays out. Collect 100.', fx: { k: 'cash', n: 100 } },
-  { text: 'Consulting fee. Collect 25.', fx: { k: 'cash', n: 25 } },
-  { text: 'Second prize in a photo contest. Collect 10.', fx: { k: 'cash', n: 10 } },
-  { text: 'A distant aunt remembers you. Collect 100.', fx: { k: 'cash', n: 100 } },
-  { text: 'It is your birthday. Collect 10 from every player.', fx: { k: 'each', n: 10 } },
-  { text: 'Doctor\u2019s bill. Pay 50.', fx: { k: 'cash', n: -50 } },
-  { text: 'Hospital fees. Pay 100.', fx: { k: 'cash', n: -100 } },
-  { text: 'School fees. Pay 50.', fx: { k: 'cash', n: -50 } },
-  { text: 'Wrong stamp in your passport. Go directly to Jail.', fx: { k: 'jail' } },
-  { text: 'A friend at the embassy: Get Out of Jail Free. Keep it or trade it.', fx: { k: 'free' } },
-  { text: 'Street improvements: pay 40 per house and 115 per hotel.', fx: { k: 'repairs', house: 40, hotel: 115 } },
+  { text: 'First in line. Advance to {to}.', fx: { k: 'goto', to: 0 } },
+  { text: 'A bank error lands in your favour. Collect {n}.', fx: { k: 'cash', n: 200 } },
+  { text: 'You sell a painting. Collect {n}.', fx: { k: 'cash', n: 50 } },
+  { text: 'Holiday savings mature. Collect {n}.', fx: { k: 'cash', n: 100 } },
+  { text: 'Tax refund. Collect {n}.', fx: { k: 'cash', n: 20 } },
+  { text: 'Life insurance pays out. Collect {n}.', fx: { k: 'cash', n: 100 } },
+  { text: 'Consulting fee. Collect {n}.', fx: { k: 'cash', n: 25 } },
+  { text: 'Second prize in a photo contest. Collect {n}.', fx: { k: 'cash', n: 10 } },
+  { text: 'A distant aunt remembers you. Collect {n}.', fx: { k: 'cash', n: 100 } },
+  { text: 'It is your birthday. Collect {n} from every player.', fx: { k: 'each', n: 10 } },
+  { text: 'Doctor\u2019s bill. Pay {n}.', fx: { k: 'cash', n: -50 } },
+  { text: 'Hospital fees. Pay {n}.', fx: { k: 'cash', n: -100 } },
+  { text: 'School fees. Pay {n}.', fx: { k: 'cash', n: -50 } },
+  { text: 'A pile of unpaid parking tickets. Go directly to Jail.', fx: { k: 'jail' } },
+  { text: 'You know a good lawyer: Get Out of Jail Free. Keep it or trade it.', fx: { k: 'free' } },
+  { text: 'Street improvements. Pay {house} per house and {hotel} per hotel.', fx: { k: 'repairs', house: 40, hotel: 115 } },
 ];
 
 const int = (v: unknown, lo: number, hi: number, d: number): number => {

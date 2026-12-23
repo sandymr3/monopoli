@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { MAX_PLAYERS, MIN_PLAYERS } from '@meridian/game';
 import { AVATARS, formatRoomCode, playersIn, TOKENS, type Member } from '@meridian/net';
 import { Avatar } from '../art/Avatar.tsx';
-import { Mark } from '../art/Globe.tsx';
+import { Mark } from '../art/Emblem.tsx';
 import { Token, TOKEN_NAMES } from '../art/Token.tsx';
 import { TITLE } from '../brand.ts';
 import { count, cx } from '../lib/format.ts';

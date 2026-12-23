@@ -14,8 +14,8 @@ import { Buildings, Ring, Swatch } from './bits.tsx';
 import { Deed } from './Deed.tsx';
 import { useClock } from './hooks.ts';
 
-function Frame({ children, className = '', gold }: { children: ReactNode; className?: string; gold?: boolean }) {
-  return <section className={cx('w-full rounded-2xl border bg-surface p-3.5 text-ink shadow-float', gold ? 'border-highlight' : 'border-line', className)} aria-label="Current decision" data-testid="stage">{children}</section>;
+function Frame({ children, className = '', gold, tall }: { children: ReactNode; className?: string; gold?: boolean; tall?: boolean }) {
+  return <section className={cx('w-full rounded-2xl border bg-surface p-3.5 text-ink shadow-float', gold ? 'border-highlight' : 'border-line', className)} aria-label="Current decision" data-testid="stage" data-tall={tall}>{children}</section>;
 }
 /** Stops double presses while the answer is on its way. */
 function useOnce(key: string): [boolean, (f: () => void) => () => void] {
@@ -68,27 +68,28 @@ export function Stage() {
     const i = live.buy!;
     const price = priceOf(live, i);
     const short = me.cash < price;
+    const reach = raisable(live, q.p) + me.cash >= price;
     return (
       <Frame gold>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-3 min-[480px]:grid-cols-[12.5rem_minmax(0,1fr)]">
-          <div className="max-[479px]:hidden"><Deed i={i} s={live} small /></div>
+        <div className="buy">
+          <div className="buy-deed"><Deed i={i} s={live} small /></div>
           <div className="flex min-w-0 flex-col">
-            <div className="flex items-start gap-2">
+            <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
-                <p className="text-[13px] text-faint">For sale</p>
-                <h2 className="flex items-center gap-2 text-xl leading-tight"><Swatch i={i} className="h-5 w-2.5" /><span className="truncate">{spaceName(live.rules, i)}</span></h2>
+                <p className="buy-tag text-[14px] text-soft">For sale</p>
+                <h2 className="buy-name text-lg leading-tight">{spaceName(live.rules, i)}</h2>
+                <p className="num font-display text-3xl leading-tight font-semibold">{m(price)}{price < BOARD[i]!.price && <s className="ml-2 text-base font-normal text-faint">{m(BOARD[i]!.price)}</s>}</p>
               </div>
               {ring}
             </div>
-            <p className="num mt-1 font-display text-3xl font-semibold">{m(price)}{price < BOARD[i]!.price && <s className="ml-2 text-base font-normal text-faint">{m(BOARD[i]!.price)}</s>}</p>
-            <p className="num text-[13px] text-faint">{short ? `You have ${m(me.cash)}. ${raisable(live, q.p) + me.cash >= price ? 'Mortgage or sell to afford it.' : 'That isn’t enough.'}` : `Leaves you ${m(me.cash - price)}`}</p>
-            <button type="button" className="mt-1 self-start text-[13px] text-good underline underline-offset-3 min-[480px]:hidden" onClick={() => openDialog({ k: 'space', space: i })}>See the deed</button>
-            <div className="mt-auto grid gap-2 pt-3">
-              <button type="button" className="btn btn-main" disabled={short || sent} onClick={once(() => act({ t: 'buy' }))}><ShoppingBag />Buy for {m(price)}</button>
-              <div className="flex gap-2">
-                <button type="button" className="btn btn-line flex-1" disabled={sent} onClick={once(() => act({ t: 'decline' }))}>{live.rules.auctions ? <><Gavel />Auction it</> : 'Don’t buy'}</button>
-                {short && <button type="button" className="btn btn-line flex-1" onClick={() => openDialog({ k: 'portfolio', p: q.p })}><Bank />Raise cash</button>}
-              </div>
+            <p className="num text-[13.5px] text-soft">
+              {!short ? `Leaves you ${m(me.cash - price)}.` : reach ? `You have ${m(me.cash)}. Sell or mortgage something and you can afford it.` : `You have ${m(me.cash)}, and can\u2019t raise enough.`}{' '}
+              <button type="button" className="buy-more underline decoration-edge underline-offset-3" onClick={() => openDialog({ k: 'space', space: i })}>See the deed</button>
+            </p>
+            <div className="buy-do mt-auto pt-3">
+              {!short ? <button type="button" className="btn btn-main" disabled={sent} onClick={once(() => act({ t: 'buy' }))}><ShoppingBag />Buy for {m(price)}</button>
+                : reach && <button type="button" className="btn btn-main" onClick={() => openDialog({ k: 'portfolio', p: q.p! })}><Bank />Raise cash</button>}
+              <button type="button" className={cx('btn', short && !reach ? 'btn-main' : 'btn-line')} disabled={sent} onClick={once(() => act({ t: 'decline' }))}>{live.rules.auctions ? <><Gavel />Auction it</> : 'Don\u2019t buy'}</button>
             </div>
           </div>
         </div>
@@ -170,7 +171,7 @@ function AuctionStage({ s, seat, clock }: { s: GameState; seat: number | null; c
   const step = s.rules.auctionStep;
   const quick = [...new Set([least, least + Math.max(step, 10), least + Math.max(step, 50)])];
   return (
-    <Frame gold>
+    <Frame gold tall>
       <div className="flex items-center gap-3">
         <Gavel className="size-6 flex-none text-note" />
         <div className="min-w-0 flex-1">
@@ -191,7 +192,7 @@ function AuctionStage({ s, seat, clock }: { s: GameState; seat: number | null; c
       {canBid ? (
         <>
           <div className="mt-2.5 grid grid-cols-3 gap-2">
-            {quick.map((n) => <button key={n} type="button" className="btn btn-main" disabled={whyNotBid(s, seat!, n) !== null} onClick={() => act({ t: 'bid', amount: n })}>{m(n)}</button>)}
+            {quick.map((n, k) => <button key={n} type="button" className={cx('btn', k ? 'btn-line' : 'btn-main')} disabled={whyNotBid(s, seat!, n) !== null} onClick={() => act({ t: 'bid', amount: n })}>Bid {m(n)}</button>)}
           </div>
           <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (whyNotBid(s, seat!, own) === null) { act({ t: 'bid', amount: own }); setText(''); } }}>
             <input className="field num !min-h-10" type="number" inputMode="numeric" min={least} max={me!.cash} aria-label="Your own bid" placeholder={`Your bid, up to ${m(me!.cash)}`} value={text} onChange={(e) => setText(e.target.value)} />
@@ -214,7 +215,7 @@ function DebtStage({ s, seat, ring }: { s: GameState; seat: number; ring: ReactN
   const mine = owned(s, seat);
   const lost = reach < d.amount;
   return (
-    <Frame className="!border-bad">
+    <Frame className="!border-bad" tall>
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-lg leading-tight">You owe {d.to === null ? 'the Bank' : s.players[d.to]!.name} {m(d.amount)}</h2>

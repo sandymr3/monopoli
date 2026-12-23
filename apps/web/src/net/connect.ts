@@ -1,6 +1,6 @@
 /** Opening a room: by yourself, as a host, or by code. `?net=local` joins tabs of one browser. */
 import { BroadcastTransport, makeRoomCode, RelayTransport, SoloTransport, Table, type Saved, type Transport } from '@meridian/net';
-import { DEFAULT_RULES, type Rules } from '@meridian/game';
+import { cleanRules, DEFAULT_RULES, upgradeMatch, type Rules } from '@meridian/game';
 import { pace } from '../present/timing.ts';
 import { drop, keys, load, save } from '../lib/storage.ts';
 import { BUILD, ticket, useTicket, type Me, type Ticket } from './identity.ts';
@@ -70,12 +70,19 @@ export function keepMatch(table: Table, solo: boolean): void {
   else save(key, { ...ticket(), code: saved.room.code, saved, solo } satisfies Kept);
 }
 export const forgetMatch = (code: string, pid: string): void => drop(keyOf(code, pid));
-const keptMatch = (code: string, pid: string): Kept | null => load<Kept>(keyOf(code, pid));
+/** A kept match as this version of the game needs it, or null if it can't be used. */
+function readKept(key: string): Kept | null {
+  const k = load<Kept>(key);
+  if (!k?.saved?.sync?.state?.players) return null;
+  const { room, sync } = k.saved;
+  return { ...k, saved: { ...k.saved, room: { ...room, rules: cleanRules(room.rules) }, sync: { ...sync, state: upgradeMatch(sync.state) } } };
+}
+const keptMatch = (code: string, pid: string): Kept | null => readKept(keyOf(code, pid));
 export function keptMatches(): Kept[] {
   const out: Kept[] = [];
   for (const k of keys('match.')) {
-    const m = load<Kept>(k);
-    if (m?.saved?.sync?.state?.players && Date.now() - m.saved.savedAt < KEEP_MS) out.push(m);
+    const m = readKept(k);
+    if (m && Date.now() - m.saved.savedAt < KEEP_MS) out.push(m);
     else drop(k);
   }
   return out.sort((a, b) => b.saved.savedAt - a.saved.savedAt).slice(0, 3);

@@ -5,13 +5,13 @@ import {
   type GameState, type Side, type Trade,
 } from '@meridian/game';
 import { Avatar } from '../art/Avatar.tsx';
-import { Landmark } from '../art/Landmark.tsx';
+import { SpaceIcon } from '../art/SpaceIcon.tsx';
 import { Token } from '../art/Token.tsx';
 import { count, cx, money } from '../lib/format.ts';
 import { useGame } from '../store/game.ts';
 import { act } from '../store/session.ts';
 import { closeDialog, openDialog } from '../store/ui.ts';
-import { Buildings, Cash, SETS, Swatch } from './bits.tsx';
+import { Buildings, Cash, setName, SETS, Swatch } from './bits.tsx';
 import { Deed, rentNow } from './Deed.tsx';
 import { Dialog } from './Dialog.tsx';
 import { WorthBar } from './Side.tsx';
@@ -47,7 +47,7 @@ export function PropertyActions({ s, seat, i, small }: { s: GameState; seat: num
 const ABOUT: Partial<Record<string, (s: GameState) => string>> = {
   go: (s) => `Collect ${money(s.rules.goSalary, s.rules)} each time you pass${s.rules.goDouble ? ', and twice that for landing here' : ' or land here'}.`,
   chance: () => 'Draw a Chance card and do what it says.',
-  fund: () => 'Draw a Community Fund card and do what it says.',
+  fund: () => 'Draw a Community Chest card and do what it says.',
   jail: (s) => `Landing here is just a visit. A player sent to Jail leaves by rolling doubles within ${count(s.rules.jailTries, 'try', 'tries')}${s.rules.jailPayAnytime ? `, by paying ${money(s.rules.jailFee, s.rules)}` : ''}${s.rules.jailCards ? ', or with a Get Out of Jail Free card' : ''}.`,
   parking: (s) => (s.rules.parkingReward ? `Land here to win the jackpot: ${money(s.pot, s.rules)}.` : s.rules.eventSpaces ? 'Land here to start a random event.' : 'A free rest. Nothing happens here.'),
   gotojail: () => 'Go directly to Jail. You don’t pass GO or collect a salary.',
@@ -60,7 +60,7 @@ export function SpaceDialog({ i }: { i: number }) {
   const name = spaceName(s.rules, i);
   if (!sp.price) {
     const text = sp.kind === 'tax' ? `Pay ${money(i === 4 ? s.rules.incomeTax : s.rules.luxuryTax, s.rules)} ${s.rules.parkingReward && s.rules.parkingPot ? 'into the Free Parking jackpot' : 'to the Bank'}.` : ABOUT[sp.kind]?.(s);
-    return <Dialog id="space" title={name} width="24rem" onClose={closeDialog}><div className="flex items-center gap-4"><Landmark i={i} className="size-14 flex-none text-note" /><p className="text-[15px] text-soft">{text}</p></div></Dialog>;
+    return <Dialog id="space" title={name} width="24rem" onClose={closeDialog}><div className="flex items-center gap-4"><SpaceIcon i={i} board={s.rules.board} className="size-14 flex-none text-soft" /><p className="text-[15px] text-soft">{text}</p></div></Dialog>;
   }
   const o = s.own[i];
   const owner = o ? s.players[o.owner]! : null;
@@ -127,9 +127,9 @@ export function PortfolioDialog({ p }: { p: number }) {
           const n = g.spaces.filter((i) => have.has(i)).length;
           const full = n === g.spaces.length;
           return (
-            <section key={g.key} className={cx('overflow-hidden rounded-xl border', full ? 'border-highlight' : 'border-line')} aria-label={g.name}>
+            <section key={g.key} className={cx('overflow-hidden rounded-xl border', full ? 'border-highlight' : 'border-line')} aria-label={setName(s.rules, g.key)}>
               <header className="hairline flex items-center gap-2 border-b bg-raised px-3 py-2">
-                <Swatch i={g.spaces[0]!} className="h-4 w-2.5" /><h3 className="flex-1 text-[15px]">{g.name}</h3>
+                <Swatch i={g.spaces[0]!} className="h-4 w-2.5" /><h3 className="flex-1 text-[15px]">{setName(s.rules, g.key)}</h3>
                 <span className="num text-[13px] font-medium">{n}/{g.spaces.length}{full && ' complete'}</span>
               </header>
               <ul className="divide-y divide-line">
@@ -139,12 +139,11 @@ export function PortfolioDialog({ p }: { p: number }) {
                   return (
                     <li key={i} className={cx('px-3 py-2', !have.has(i) && 'text-faint')}>
                       <div className="flex min-h-8 items-center gap-2">
-                        <Landmark i={i} className="size-6 flex-none text-soft" />
                         <button type="button" className={cx('min-w-0 flex-1 truncate text-left underline decoration-transparent underline-offset-4 hover:decoration-edge', have.has(i) && 'font-semibold')} onClick={() => openDialog({ k: 'space', space: i })}>{spaceName(s.rules, i)}</button>
                         {o && <Buildings n={o.houses} />}
                         <span className="num text-[13px] text-soft">{!o ? m(BOARD[i]!.price) : holder!.id !== p ? holder!.name : o.mortgaged ? 'Mortgaged' : `Rent ${rentNow(s, i)}`}</span>
                       </div>
-                      {own && have.has(i) && <div className="mt-1 pl-8"><PropertyActions s={s} seat={p} i={i} small /></div>}
+                      {own && have.has(i) && <div className="mt-1"><PropertyActions s={s} seat={p} i={i} small /></div>}
                     </li>
                   );
                 })}
@@ -293,5 +292,5 @@ function completes(s: GameState, t: Trade, seat: number): string[] {
   const own = s.own.map((o) => o?.owner ?? null);
   for (const i of t.give.spaces) own[i] = t.to;
   for (const i of t.want.spaces) own[i] = t.from;
-  return SETS.flatMap((g) => [t.from, t.to].filter((p) => g.spaces.every((i) => own[i] === p) && !g.spaces.every((i) => s.own[i]?.owner === p)).map((p) => `${p === seat ? 'You would' : `${s.players[p]!.name} would`} complete ${g.name}.`));
+  return SETS.flatMap((g) => [t.from, t.to].filter((p) => g.spaces.every((i) => own[i] === p) && !g.spaces.every((i) => s.own[i]?.owner === p)).map((p) => `${p === seat ? 'You would' : `${s.players[p]!.name} would`} complete ${setName(s.rules, g.key)}.`));
 }

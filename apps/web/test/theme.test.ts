@@ -61,6 +61,8 @@ describe.each(LOOKS)('the look %s', (look) => {
     expect(short(['ink', 'soft'], on('lift'), 4.5)).toEqual([]);
     expect(short(TEXT, [['whose turn it is', over(c('highlight'), 0.14, c('surface'))]], 4.5)).toEqual([]);
     expect(short(['ink', 'note'], [['a chip', over(c('highlight'), 0.18, c('page'))]], 4.5)).toEqual([]);
+    expect(short(['ink', 'bad'], [['the space in play', over(c('highlight'), 0.08, c('board'))]], 4.5)).toEqual([]);
+    expect(short(['board'], on('soft'), 4.5)).toEqual([]);
     expect(short(['on-accent'], on('accent'), 4.5)).toEqual([]);
     expect(short(['on-deck'], on('chance', 'chest'), 4.5)).toEqual([]);
     expect(short(['bill-ink'], on('bill'), 4.5)).toEqual([]);
@@ -108,7 +110,7 @@ describe('one place for colours', () => {
   it('uses only names that exist', () => {
     const known = new Set([...css.matchAll(/--([\w-]+):/g)].map((m) => m[1]!));
     // Set by the elements themselves.
-    const local = /^(tone|w|s|at|hop|turn|dx|dy|spin|font-|radius-|shadow-)/;
+    const local = /^(tone|w|s|at|hop|turn|dx|dy|spin|x|y|k|small-|rule|band|badge|gap|font-|radius-|shadow-)/;
     const found = files.flatMap((f) => [...read(`src/${f}`).matchAll(/var\(--([a-z][\w-]*\w)\b(?!-?\$)/g)].filter((m) => !known.has(m[1]!) && !local.test(m[1]!)).map((m) => `${f}: ${m[1]}`));
     expect(found).toEqual([]);
   });

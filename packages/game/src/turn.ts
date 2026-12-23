@@ -5,7 +5,7 @@ import { check, RuleError, type Ctx } from './ctx.ts';
 import { charge, deckOf, finish, pay, worths } from './money.ts';
 import { give, startAuction } from './property.ts';
 import { eventOn, fullSets, mayAcquire, owned, rentFor, worth } from './query.ts';
-import { SEAT_BONUS } from './rules.ts';
+import { cardText, SEAT_BONUS } from './rules.ts';
 import { active, type EventKind } from './state.ts';
 
 const SIZE = BOARD.length;
@@ -236,7 +236,7 @@ function draw(c: Ctx, p: number, deck: Deck, dice: number): void {
   const k = deckOf(c, deck)[n]!;
   const kept = k.fx.k === 'free';
   if (!kept) d.used.push(n);
-  c.ev.push({ t: 'card', p, deck, text: k.text, kept });
+  c.ev.push({ t: 'card', p, deck, text: cardText(k, s.rules), kept });
   const me = s.players[p]!;
   switch (k.fx.k) {
     case 'cash':

@@ -1,70 +1,133 @@
-/* The board: everything inside is sized from its own width (cqw). */
+/*
+ * The board: a sheet of paper with the spaces printed round its edge. Everything is sized from the
+ * board's own width (cqw), but a name is never too small to read: a board under 560px, on a phone, has
+ * no room for names. It shows the colours, owners and pieces larger instead, and its middle names the
+ * space that matters now. Zooming in brings the names back.
+ */
 @layer components {
-  .board-wrap { container-type: inline-size; width: 100%; aspect-ratio: 1; position: relative; }
+  .board-wrap { container: board / inline-size; position: relative; width: 100%; aspect-ratio: 1; }
   .board {
-    position: absolute; inset: 0; display: grid; grid-template: repeat(1, 1.45fr) repeat(9, 1fr) 1.45fr / 1.45fr repeat(9, 1fr) 1.45fr;
-    gap: 1px; padding: 0.55cqw; background: var(--keyline); border-radius: 1.1cqw; box-shadow: var(--shadow-float); color: var(--ink);
+    --rule: color-mix(in oklab, var(--keyline), var(--board) 45%);
+    --band: 2.65cqw;
+    --badge: 2.35cqw;
+    position: absolute; inset: 0; padding: 0.9cqw; display: grid; gap: 1px; grid-template: 1.45fr repeat(9, 1fr) 1.45fr / 1.45fr repeat(9, 1fr) 1.45fr;
+    border-radius: 1.3cqw; background: var(--board); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule), var(--shadow-float);
   }
-  .cell { position: relative; background: var(--board); display: flex; overflow: hidden; min-width: 0; min-height: 0; text-align: center; padding: 0; }
+  /* Shows through the gaps as the printed lines. */
+  .board::before { content: ''; position: absolute; inset: calc(0.9cqw - 1px); background: var(--rule); }
+
+  .cell { position: relative; display: flex; min-width: 0; min-height: 0; overflow: hidden; padding: 0; background: var(--board); font-family: var(--font-board); text-align: center; }
   .cell:hover { background: var(--raised); }
   .cell:focus-visible { outline-offset: -3px; border-radius: 0; z-index: 3; }
-  .cell .band { position: absolute; }
-  .cell[data-side='b'] .band { inset: 0 0 auto; height: 19%; border-bottom: 1px solid var(--keyline); }
-  .cell[data-side='t'] .band { inset: auto 0 0; height: 19%; border-top: 1px solid var(--keyline); }
-  .cell[data-side='l'] .band { inset: 0 0 0 auto; width: 19%; border-left: 1px solid var(--keyline); }
-  .cell[data-side='r'] .band { inset: 0 auto 0 0; width: 19%; border-right: 1px solid var(--keyline); }
-  .cell .face { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 0.15cqw; padding: 0.5cqw 0.15cqw 0.45cqw; }
-  .cell[data-side='b'] .face { padding-top: calc(19% + 1.15cqw); padding-bottom: 0.85cqw; }
-  .cell[data-side='t'] .face { padding-top: 0.95cqw; padding-bottom: calc(19% + 1.35cqw); }
-  .cell[data-side='l'] .face, .cell[data-side='r'] .face { flex-direction: row; justify-content: flex-start; gap: 0.35cqw; padding: 0.2cqw 0.4cqw; }
-  .cell[data-side='l'] .face { padding-right: 21%; }
-  .cell[data-side='r'] .face { padding-left: 21%; flex-direction: row-reverse; }
-  .cell .art { width: 3.7cqw; height: 3.7cqw; flex: none; color: var(--soft); }
-  .cell[data-side='l'] .art, .cell[data-side='r'] .art { width: 3.5cqw; height: 3.5cqw; }
-  .cell .label { font-family: var(--font-display); font-weight: 600; font-size: 1.24cqw; line-height: 1.06; max-width: 100%; overflow-wrap: anywhere; hyphens: auto; }
-  .cell .price { font-size: 1.18cqw; font-weight: 500; line-height: 1.1; color: var(--soft); }
-  .cell .words { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 0.2cqw; align-items: center; justify-content: center; }
-  .cell[data-side='b'] .words, .cell[data-side='t'] .words { display: contents; }
-  .cell .own { position: absolute; display: grid; place-items: center; z-index: 1; }
-  .cell[data-side='b'] .own { inset: auto 0 0; height: 0.62cqw; }
-  .cell[data-side='t'] .own { inset: 0 0 auto; height: 0.62cqw; }
-  .cell[data-side='l'] .own { inset: 0 auto 0 0; width: 0.62cqw; }
-  .cell[data-side='r'] .own { inset: 0 0 0 auto; width: 0.62cqw; }
-  .cell .flag { position: absolute; width: 1.75cqw; height: 1.75cqw; z-index: 2; }
-  .cell[data-side='b'] .flag { right: 0.2cqw; bottom: 0.8cqw; }
-  .cell[data-side='t'] .flag { right: 0.2cqw; bottom: calc(19% + 0.25cqw); }
-  .cell[data-side='l'] .flag { left: 0.8cqw; bottom: 0.2cqw; }
-  .cell[data-side='r'] .flag { right: 0.8cqw; bottom: 0.2cqw; }
-  .cell[data-mortgaged='true'] .face { opacity: 0.42; }
-  .cell .seal { position: absolute; left: 50%; top: 50%; translate: -50% -50%; rotate: -14deg; font-family: var(--font-display); font-weight: 700; font-size: 0.95cqw; color: var(--bad); border: 0.13cqw solid var(--bad); border-radius: 0.3cqw; padding: 0.1cqw 0.35cqw; background: var(--board); z-index: 2; }
-  .cell[data-lit='active'] { box-shadow: inset 0 0 0 0.32cqw var(--highlight); z-index: 2; }
-  .cell[data-lit='land']::before { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; animation: land 0.9s ease-out both; }
-  .cell[data-lit='dest'] { box-shadow: inset 0 0 0 0.34cqw var(--accent); z-index: 2; }
-  .corner { display: grid; place-items: center; align-content: center; gap: 0.4cqw; font-family: var(--font-display); }
-  .houses { position: absolute; z-index: 3; display: flex; gap: 0.12cqw; align-items: center; justify-content: center; pointer-events: none; }
-  .cell[data-side='b'] .houses { inset: 0 0 auto; height: 19%; }
-  .cell[data-side='t'] .houses { inset: auto 0 0; height: 19%; }
-  .cell[data-side='l'] .houses { inset: 0 0 0 auto; width: 19%; flex-direction: column; }
-  .cell[data-side='r'] .houses { inset: 0 auto 0 0; width: 19%; flex-direction: column; }
-  .houses svg { width: 1.45cqw; height: 1.45cqw; animation: drop 0.35s cubic-bezier(0.2, 1.6, 0.5, 1) both; }
-  .houses svg.hotel { width: 2.3cqw; height: 1.7cqw; }
+  .cell[data-lit='active'] { background: color-mix(in oklab, var(--board), var(--highlight) 8%); box-shadow: inset 0 0 0 max(2px, 0.32cqw) var(--highlight); z-index: 2; }
+  .cell[data-lit='dest'] { box-shadow: inset 0 0 0 max(2px, 0.34cqw) var(--accent); z-index: 2; }
+  .cell[data-lit='land']::after { content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none; animation: land 0.9s ease-out both; }
 
-  .centre { grid-area: 2 / 2 / 11 / 11; position: relative; background: var(--centre); overflow: hidden; display: grid; place-items: center; }
-  .centre .globe { position: absolute; inset: 3%; margin: auto; width: 94%; height: 94%; color: var(--keyline); opacity: 0.22; }
-  .wordmark { font-family: var(--font-display); font-weight: 700; letter-spacing: 0.24em; margin-right: -0.24em; font-size: 4.1cqw; color: var(--ink); line-height: 1; }
-  .deck { position: absolute; width: 12.5cqw; aspect-ratio: 1.55; border-radius: 0.7cqw; display: grid; place-items: center; font-family: var(--font-display); font-weight: 600; font-size: 1.15cqw; color: var(--on-deck); background: var(--tone); box-shadow: 0.2cqw 0.2cqw 0 color-mix(in oklab, var(--tone), black 30%), 0 0.5cqw 1cqw -0.3cqw var(--shade); }
-  .deck > span { border: 1px solid color-mix(in oklab, var(--on-deck), transparent 45%); border-radius: 0.45cqw; inset: 0.4cqw; position: absolute; display: grid; place-items: center; align-content: center; gap: 0.1cqw; }
-  .deck svg { width: 3.6cqw; height: 3.6cqw; }
+  /* The name comes first and largest; then, at the foot, what it costs. */
+  .cell .face { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 0.5cqw 0.1cqw; }
+  .cell .name { max-width: 100%; font-weight: 650; font-size: max(11px, 1.7cqw); line-height: 1.02; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+  .cell .price { font-weight: 500; font-size: max(11px, 1.6cqw); line-height: 1; color: var(--soft); white-space: nowrap; }
+  .cell .foot { min-height: 0; display: flex; align-items: center; gap: 0.5cqw; }
+  /* Gives way when a name needs a third line. */
+  .cell .icon { width: 3.3cqw; height: 3.3cqw; min-height: 0; flex: 0 1 auto; color: var(--soft); }
+  .cell[data-side='b'] .foot, .cell[data-side='t'] .foot { flex-direction: column; gap: 0.6cqw; }
+  .cell:is([data-kind='chance'], [data-kind='fund']) .icon { width: 4.2cqw; height: 4.2cqw; }
+  /* In the side columns the print keeps to the outer edge, which leaves the inner corner to the pieces. */
+  .cell[data-side='l'] .face { align-items: flex-start; text-align: left; padding: 0.35cqw 0.2cqw 0.5cqw 0.55cqw; }
+  .cell[data-side='r'] .face { align-items: flex-end; text-align: right; padding: 0.35cqw 0.55cqw 0.5cqw 0.2cqw; }
+  .cell[data-side='l'] .foot { flex-direction: row-reverse; }
+  .cell:is([data-side='l'], [data-side='r']):is([data-kind='chance'], [data-kind='fund']) .icon { width: 3.6cqw; height: 3.6cqw; }
+  .cell:is([data-kind='chance'], [data-kind='fund']):is([data-side='b'], [data-side='t']) .foot { margin-block: auto; }
 
-  .piece { position: absolute; z-index: 6; width: 3.5cqw; height: 3.5cqw; translate: -50% -50%; transition: left var(--hop, 160ms) cubic-bezier(0.45, 0, 0.4, 1), top var(--hop, 160ms) cubic-bezier(0.45, 0, 0.4, 1); pointer-events: none; }
+  /* The colour of a street, on the edge towards the middle, with a line round it because two of the colours are pale. */
+  .cell .band { position: absolute; background: var(--tone); box-shadow: inset 0 0 0 1px var(--keyline); forced-color-adjust: none; }
+  .cell[data-side='b'] .band { inset: 0 0 auto; height: var(--band); }
+  .cell[data-side='t'] .band { inset: auto 0 0; height: var(--band); }
+  .cell[data-side='l'] .band { inset: 0 0 0 auto; width: var(--band); }
+  .cell[data-side='r'] .band { inset: 0 auto 0 0; width: var(--band); }
+  .cell[data-kind='street'][data-side='b'] .face { padding-top: calc(var(--band) + 0.4cqw); }
+  .cell[data-kind='street'][data-side='t'] .face { padding-bottom: calc(var(--band) + 0.5cqw); }
+  .cell[data-kind='street'][data-side='l'] .face { padding-right: calc(var(--band) + 0.1cqw); }
+  .cell[data-kind='street'][data-side='r'] .face { padding-left: calc(var(--band) + 0.1cqw); }
+
+  /* On the band: the houses from one end, the owner's counter at the other. */
+  .cell .houses { position: absolute; z-index: 2; display: flex; align-items: center; }
+  .cell[data-side='b'] .houses { inset: 0 auto auto 0.2cqw; height: var(--band); }
+  .cell[data-side='t'] .houses { inset: auto auto 0 0.2cqw; height: var(--band); }
+  .cell[data-side='l'] .houses { inset: 0.2cqw 0 auto auto; width: var(--band); flex-direction: column; }
+  .cell[data-side='r'] .houses { inset: 0.2cqw auto auto 0; width: var(--band); flex-direction: column; }
+  .houses svg { width: 1.36cqw; height: 1.36cqw; animation: drop 0.35s cubic-bezier(0.2, 1.6, 0.5, 1) both; }
+  .houses svg.hotel { width: 2.4cqw; height: 1.7cqw; }
+  .cell .badge { --gap: calc((var(--band) - var(--badge)) / 2); position: absolute; z-index: 3; }
+  .cell[data-side='b'] .badge { top: var(--gap); right: 0.15cqw; }
+  .cell[data-side='t'] .badge { bottom: var(--gap); right: 0.15cqw; }
+  .cell[data-side='l'] .badge { right: var(--gap); bottom: 0.15cqw; }
+  .cell[data-side='r'] .badge { left: var(--gap); bottom: 0.15cqw; }
+  /* Without a band: beside the picture. */
+  .cell:is([data-side='b'], [data-side='t']):not([data-kind='street']) .badge { inset: auto 0.1cqw calc(2.85cqw + max(11px, 1.6cqw) - var(--badge) / 2) auto; }
+
+  /* Turned over: the band is struck through and the price gives way to the word. */
+  .cell[data-mortgaged='true'] .band { background: repeating-linear-gradient(-45deg, var(--tone) 0 0.4cqw, var(--board) 0.4cqw 0.8cqw); }
+  .cell[data-mortgaged='true'] :is(.name, .icon) { color: var(--faint); }
+  .cell[data-mortgaged='true']:is([data-side='l'], [data-side='r']) .icon { display: none; }
+  .cell .off { color: var(--bad); font-weight: 600; }
+  /* The space in play is the one to read. */
+  .cell[data-lit='active'] :is(.name, .icon, .price:not(.off)) { color: var(--ink); }
+
+  /* The corners. */
+  .cell[data-kind='go'] .face { padding-block: 1.1cqw 0.9cqw; }
+  .cell .go { font-family: var(--font-display); font-weight: 800; font-size: 5cqw; line-height: 0.8; color: var(--good); }
+  .cell .arrow { width: 3cqw; height: 3cqw; color: var(--bad); }
+  .cell[data-kind='go'] .arrow { width: 7.4cqw; height: 1.9cqw; }
+  .cell[data-kind='parking'] .face, .cell[data-kind='gotojail'] .face { justify-content: flex-start; gap: 0.9cqw; padding-top: 1.2cqw; }
+  .cell[data-kind='parking'] .icon { color: var(--focus); }
+  .cell[data-kind='gotojail'] .arrow { order: -1; align-self: end; }
+  .cell .lockup { position: absolute; inset: 0 0 auto auto; width: 70%; height: 70%; display: grid; grid-template-rows: auto 1fr; justify-items: center; gap: 0.6cqw; padding: 0.7cqw; background: var(--soft); color: var(--board); }
+  .cell .bars { width: 100%; border-block: 0.35cqw solid; background: linear-gradient(90deg, currentColor 0.35cqw, transparent 0) 0 0 / calc((100% - 0.35cqw) / 5); }
+  .cell .visiting { position: absolute; inset: auto 0 0 30%; height: 30%; display: grid; place-items: center; }
+
+  /* The middle: the game's sign, the two decks and the dice, and room for the decision panel. */
+  .centre { grid-area: 2 / 2 / 11 / 11; position: relative; overflow: hidden; background: var(--centre); }
+  .sign { position: absolute; top: 3cqw; left: 50%; width: 29cqw; translate: -50% 0; display: flex; flex-direction: column; align-items: center; }
+  .sign svg { width: 100%; }
+  .wordmark { margin: 0.9cqw -0.2em 0 0; font-family: var(--font-display); font-weight: 750; font-size: 4cqw; line-height: 1; letter-spacing: 0.2em; text-transform: uppercase; }
+  .sign small { margin-top: 0.6cqw; font-family: var(--font-board); font-size: max(11.5px, 1.75cqw); line-height: 1; color: var(--soft); }
+  .deck {
+    position: absolute; top: 4.4cqw; width: 13.5cqw; aspect-ratio: 1.5; border-radius: 0.8cqw; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5cqw;
+    font-family: var(--font-board); font-weight: 650; font-size: max(11px, 1.65cqw); line-height: 1; color: var(--on-deck); background: var(--tone);
+    box-shadow: inset 0 0 0 0.35cqw var(--tone), inset 0 0 0 calc(0.35cqw + 1px) color-mix(in oklab, var(--on-deck), transparent 45%), 0.25cqw 0.25cqw 0 color-mix(in oklab, var(--tone), black 30%), 0 0.5cqw 1cqw -0.3cqw var(--shade);
+  }
+  .deck svg { width: 3.4cqw; height: 3.4cqw; }
+  .dice-spot { position: absolute; top: 27.5cqw; left: 50%; translate: -50% 0; }
+  .jackpot { position: absolute; top: 15.6cqw; left: 4.4cqw; width: 13.5cqw; font-family: var(--font-board); font-weight: 650; font-size: max(11.5px, 1.6cqw); line-height: 1.15; text-align: center; color: var(--note); }
+  /* Behind a drawn card, so nothing else in the middle asks to be read. */
+  .card-veil { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; perspective: 900px; background: color-mix(in oklab, var(--centre), transparent 18%); animation: fade 0.2s; }
+  .here { display: none; }
+  /* What is for sale: beside its deed where there is room, else in a few lines so the dice stay in view. */
+  .buy-deed, .buy-tag { display: none; }
+  .buy-do { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.5rem; }
+  @container board (min-width: 720px) {
+    .buy { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1rem; }
+    .buy-deed, .buy-tag { display: block; }
+    .buy-name, .buy-more { display: none; }
+    .buy-do { grid-auto-flow: row; }
+  }
+  /* A long question lies over the dice, so they are put away for as long as it takes. */
+  @container board (max-width: 719.98px) { .centre:has([data-tall]) .dice-spot { visibility: hidden; } }
+
+  .piece {
+    position: absolute; z-index: 6; left: var(--x); top: var(--y); width: 3.5cqw; height: 3.5cqw; translate: -50% -50%; scale: var(--k); pointer-events: none;
+    transition: left var(--hop, 160ms) cubic-bezier(0.45, 0, 0.4, 1), top var(--hop, 160ms) cubic-bezier(0.45, 0, 0.4, 1);
+  }
   .piece .token { width: 100% !important; height: 100% !important; box-shadow: inset 0 0 0 0.2cqw color-mix(in oklab, var(--tone), white 55%), 0 0.26cqw 0 color-mix(in oklab, var(--tone), black 45%), 0 0.6cqw 0.8cqw -0.1cqw var(--shade); }
-  .piece[data-moving='true'] { z-index: 9; }
+  .piece[data-active='true']::before { content: ''; position: absolute; inset: -0.5cqw; border-radius: 50%; border: 0.26cqw solid var(--highlight); animation: ring 1.8s ease-in-out infinite; }
+
+  .piece[data-moving='true'] { z-index: 9; scale: 1.12; }
   .piece[data-moving='true'] .hop { animation: hop var(--hop, 160ms) ease-out; }
-  .piece[data-active='true']::before { content: ''; position: absolute; inset: -0.55cqw; border-radius: 50%; border: 0.26cqw solid var(--highlight); animation: ring 1.8s ease-in-out infinite; }
 
   /* Dice: real cubes, so every face is where it should be. */
-  .dice-tray { perspective: 60cqw; display: flex; gap: 2.6cqw; }
-  .die { --s: 5.8cqw; width: var(--s); height: var(--s); position: relative; transform-style: preserve-3d; }
+  .dice-tray { display: flex; gap: 2.4cqw; }
+  .die { --s: 6.4cqw; width: var(--s); height: var(--s); position: relative; perspective: 60cqw; }
   .die .cube { position: absolute; inset: 0; transform-style: preserve-3d; }
   .die .side { position: absolute; inset: 0; border-radius: 17%; background: var(--die); display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 13%; backface-visibility: hidden; box-shadow: inset 0 0 0.6cqw var(--die-side), inset 0 0 0 1px var(--die-side); }
   .die i { border-radius: 50%; margin: 9%; background: var(--pip); }
@@ -72,5 +135,42 @@
 
   /* A title deed: the street's colour on top, then its figures. */
   .deed { background: var(--field); color: var(--ink); border-radius: 10px; border: 1px solid var(--line); overflow: hidden; }
+
+  /* Names are at their smallest here, and take three lines sooner. */
+  @container board (max-width: 659.98px) {
+    .cell .name { line-height: 0.95; }
+    .cell:is([data-side='l'], [data-side='r']) .face { padding-block: 0.3cqw 0.2cqw; }
+    .deck { width: 15.5cqw; }
+  }
+  @container board (max-width: 559.98px) {
+    .board { --band: 5cqw; --badge: 3.8cqw; }
+    .cell :is(.name, .price) { display: none; }
+    .cell :is(.face, .foot) { justify-content: center; padding: 0; }
+    .cell[data-kind='street'] .face { display: none; }
+    .cell .icon { width: 5.2cqw !important; height: 5.2cqw !important; }
+    /* Four houses as a block of two by two. */
+    .cell .houses { display: grid !important; grid-template-columns: auto auto; align-content: center; justify-content: start; gap: 0; }
+    .cell:is([data-side='l'], [data-side='r']) .houses { justify-content: center; }
+    .houses svg { width: 2cqw; height: 2cqw; }
+    .houses svg.hotel { width: 3.8cqw; height: 2.7cqw; }
+    .cell .lockup { display: block; padding: 1cqw; }
+    .cell .bars { display: block; height: 100%; border-width: 0.6cqw; background: linear-gradient(90deg, currentColor 0.6cqw, transparent 0) 0 0 / calc((100% - 0.6cqw) / 4); }
+    .cell:is([data-side='b'], [data-side='t']):not([data-kind='street']) .badge { inset: auto 0.2cqw 0.2cqw auto; }
+    .cell[data-mortgaged='true'] .icon { display: block !important; opacity: 0.4; }
+    .cell .go { font-size: 5.8cqw; }
+    .piece { left: var(--small-x); top: var(--small-y); scale: var(--small-k); width: 5.3cqw; height: 5.3cqw; }
+    .sign { width: 38cqw; }
+    .wordmark { font-size: 5.4cqw; }
+    .deck { font-size: 0; width: 12cqw; top: 5cqw; }
+    .deck svg { width: 5cqw; height: 5cqw; }
+    .dice-spot { top: 36cqw; }
+    .dice-tray { gap: 3.4cqw; }
+    .die { --s: 10.5cqw; }
+    .jackpot { top: 15cqw; left: 3cqw; width: 16cqw; }
+    .here {
+      position: absolute; inset: auto 3cqw 3cqw; min-height: 48px; padding: 6px 12px; display: flex; align-items: center; gap: 10px; text-align: left;
+      border-radius: 10px; border: 1px solid var(--line); background: var(--raised);
+    }
+  }
 }
 @keyframes land { from { box-shadow: inset 0 0 0 0.9cqw var(--accent); background: color-mix(in oklab, var(--accent), transparent 65%); } to { box-shadow: inset 0 0 0 0.1cqw transparent; background: transparent; } }

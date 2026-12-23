@@ -3,7 +3,7 @@
  * what the network sends and the presets are all made from it, and the engine reads the same
  * object, so a setting can't be shown without being enforced.
  */
-import { BOARD, OWNABLE } from './board.ts';
+import { BOARD, BOARD_IDS, BOARDS, OWNABLE, type BoardId } from './board.ts';
 import { CHANCE, cleanCard, FUND, type Card } from './cards.ts';
 
 export type WinRule = 'last' | 'networth' | 'sets' | 'firstout';
@@ -11,6 +11,8 @@ export type DropRule = 'bot' | 'skip' | 'forfeit';
 export type EstateRule = 'creditor' | 'bank';
 
 export interface Rules {
+  /** Which names the spaces have. */
+  board: BoardId;
   // Economy
   startCash: number;
   fairStart: boolean;
@@ -98,6 +100,8 @@ interface Base {
   needs?: [ScalarKey, boolean | string];
   /** Only matters while at least one of these is on. */
   needsAny?: ScalarKey[];
+  /** Changes what things are called, not how they work, so it never turns a preset into a custom game. */
+  style?: true;
 }
 export type RuleDef =
   | (Base & { type: 'toggle' })
@@ -105,6 +109,7 @@ export type RuleDef =
   | (Base & { type: 'choice'; options: readonly { v: string | number; label: string }[] });
 
 export const RULE_DEFS: readonly RuleDef[] = [
+  { key: 'board', cat: 'economy', type: 'choice', style: true, label: 'Board', help: 'Which streets or cities are on the spaces. Colours, prices and rents are the same on every board.', options: BOARD_IDS.map((v) => ({ v, label: BOARDS[v].name })) },
   { key: 'startCash', cat: 'economy', type: 'number', min: 300, max: 10000, step: 50, unit: 'money', slider: true, label: 'Starting cash', help: 'What every player begins with. Less cash makes a sharper, shorter game.' },
   { key: 'fairStart', cat: 'economy', type: 'toggle', label: 'Fair Start bonus', help: 'Moving earlier means first pick of the properties. Later seats get a small cash bonus that evens out the odds, measured over thousands of simulated games.' },
   { key: 'goSalary', cat: 'economy', type: 'number', min: 0, max: 2000, step: 10, unit: 'money', slider: true, label: 'GO salary', help: 'Paid by the Bank each time a player passes or lands on GO.' },
@@ -116,7 +121,7 @@ export const RULE_DEFS: readonly RuleDef[] = [
   { key: 'parkingPot', cat: 'economy', type: 'toggle', label: 'Taxes and fees feed the jackpot', help: 'Taxes, card fines and jail fees go to the Free Parking jackpot instead of the Bank.', needs: ['parkingReward', true] },
   { key: 'dealCount', cat: 'economy', type: 'number', min: 0, max: 5, step: 1, zero: 'None', label: 'Properties dealt at the start', help: 'Each player begins with this many random properties, free of charge. Speeds up the opening.' },
   { key: 'dealBalanced', cat: 'economy', type: 'toggle', label: 'Balance the deal with cash', help: 'Players dealt cheaper properties get the difference in cash, so nobody starts ahead.' },
-  { key: 'currency', cat: 'economy', type: 'choice', label: 'Currency symbol', help: 'Only changes how money is shown.', options: ['$', '€', '£', '₹', '¥'].map((v) => ({ v, label: v })) },
+  { key: 'currency', cat: 'economy', type: 'choice', style: true, label: 'Currency symbol', help: 'Only changes how money is shown.', options: ['$', '€', '£', '₹', '¥'].map((v) => ({ v, label: v })) },
 
   { key: 'randomOrder', cat: 'turns', type: 'toggle', label: 'Random turn order', help: 'A verified random draw decides who goes first. Off: the order of the lobby list.' },
   { key: 'doublesExtra', cat: 'turns', type: 'toggle', label: 'Extra turn for doubles', help: 'Rolling the same number on both dice gives another roll.' },
@@ -170,11 +175,12 @@ export const RULE_DEFS: readonly RuleDef[] = [
   { key: 'bonusCards', cat: 'extras', type: 'toggle', label: 'Reward cards at GO', help: 'Passing GO also draws a reward worth 25 to 150.' },
   { key: 'doublesBonus', cat: 'extras', type: 'number', min: 0, max: 500, step: 25, unit: 'money', zero: 'None', label: 'Bonus for doubles', help: 'Paid by the Bank each time a player rolls doubles.' },
   { key: 'reshuffle', cat: 'extras', type: 'toggle', label: 'Reshuffle finished decks', help: 'Once every card has been seen the deck is shuffled again. Off: cards come round in the same order, as in the classic game.' },
-  { key: 'customCards', cat: 'extras', type: 'toggle', label: 'Custom cards', help: 'Play with the host\u2019s own Chance and Community Fund cards.' },
+  { key: 'customCards', cat: 'extras', type: 'toggle', label: 'Custom cards', help: 'Play with the host\u2019s own Chance and Community Chest cards.' },
 ];
 
 /** The classic rules, untouched. */
 export const CLASSIC: Rules = {
+  board: 'us',
   startCash: 1500, fairStart: false, goSalary: 200, goDouble: false, incomeTax: 200, luxuryTax: 100, parkingReward: false, parkingBase: 0, parkingPot: true, dealCount: 0, dealBalanced: true, currency: '$',
   randomOrder: true, doublesExtra: true, doublesLimit: 3, turnSeconds: 90, timeoutSkips: false, autoRoll: false, turnNotices: true, maxTurns: 0, dropGrace: 60, dropRule: 'bot',
   buying: true, buyAfterLaps: 0, auctions: true, auctionStart: 10, auctionStep: 5, auctionSeconds: 12, trading: true, rent: true, setDoubles: true, mortgages: true, mortgageInterest: 10, mortgageTransferFee: true,
@@ -200,10 +206,13 @@ export const DEFAULT_RULES: Rules = presetRules('fair');
 export function presetOf(r: Rules): PresetId | null {
   for (const id of Object.keys(PRESETS) as PresetId[]) {
     const p = presetRules(id);
-    if (RULE_DEFS.every((d) => p[d.key] === r[d.key])) return id;
+    if (RULE_DEFS.every((d) => d.style || p[d.key] === r[d.key])) return id;
   }
   return null;
 }
+
+/** The most letters a renamed space can have: enough for the longest official name. */
+export const NAME_LENGTH = 24;
 
 /** Rules from the network or storage: every value checked against the table, else its default. */
 export function cleanRules(v: unknown): Rules {
@@ -222,8 +231,8 @@ export function cleanRules(v: unknown): Rules {
   if (o.names && typeof o.names === 'object') {
     for (const [k, n] of Object.entries(o.names)) {
       const i = Number(k);
-      const s = String(n).replace(/[\p{C}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 18);
-      if (OWNABLE.includes(i) && s && s !== BOARD[i]!.name) names[i] = s;
+      const s = String(n).replace(/[\p{C}]/gu, '').replace(/\s+/g, ' ').trim().slice(0, NAME_LENGTH);
+      if (OWNABLE.includes(i) && s && s !== BOARD[i]!.names[out.board as BoardId]) names[i] = s;
     }
   }
   out.names = names;
@@ -236,7 +245,18 @@ export function deckCards(r: Rules, deck: 'chance' | 'fund'): readonly Card[] {
   return r.customCards && own.length > 0 ? own : deck === 'chance' ? CHANCE : FUND;
 }
 
-export const spaceName = (r: Pick<Rules, 'names'>, i: number): string => r.names[i] ?? BOARD[i]!.name;
+export const spaceName = (r: Pick<Rules, 'board' | 'names'>, i: number): string => r.names[i] ?? BOARD[i]!.names[r.board];
+
+/** What a card says on this board: its words, with the places and amounts of its own effect. */
+export function cardText({ text, fx }: Card, r: Pick<Rules, 'board' | 'names' | 'currency'>): string {
+  const cash = (n: number) => `${r.currency}${Math.abs(n)}`;
+  const said: Record<string, string> = { station: BOARDS[r.board].station.toLowerCase() };
+  if (fx.k === 'goto') said.to = spaceName(r, fx.to);
+  if (fx.k === 'back') said.n = String(fx.n);
+  if (fx.k === 'cash' || fx.k === 'each') said.n = cash(fx.n);
+  if (fx.k === 'repairs') Object.assign(said, { house: cash(fx.house), hotel: cash(fx.hotel) });
+  return text.replace(/\{(\w+)\}/g, (all, word: string) => (Object.hasOwn(said, word) ? said[word]! : all));
+}
 
 /**
  * Fair Start: extra starting cash by turn position, for 2 to 8 players. Tuned with

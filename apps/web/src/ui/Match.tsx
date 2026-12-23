@@ -1,9 +1,9 @@
 import { Activity, ArrowLeftRight, BookOpen, Building2, ChevronDown, Eye, LogOut, MessageCircle, MoreHorizontal, Palette, ScrollText, Settings2, ShieldCheck, Sparkles, Timer, UsersRound, Volume2, VolumeX, WifiOff } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { DECK_NAMES, prompt, type GameState } from '@meridian/game';
+import { BOARD, BOARDS, DECK_NAMES, prompt, spaceName, type GameState } from '@meridian/game';
 import { formatRoomCode } from '@meridian/net';
-import { Globe, Mark } from '../art/Globe.tsx';
-import { Landmark } from '../art/Landmark.tsx';
+import { Emblem, Mark } from '../art/Emblem.tsx';
+import { Icon, SpaceIcon } from '../art/SpaceIcon.tsx';
 import { mixer } from '../audio/mixer.ts';
 import { TITLE } from '../brand.ts';
 import { clockTime, money } from '../lib/format.ts';
@@ -16,6 +16,8 @@ import { Dialog } from './Dialog.tsx';
 import { Dice } from './Dice.tsx';
 import { useMedia, useSound } from './hooks.ts';
 import { Centrepiece, Flights, OfferAlert } from './Overlays.tsx';
+import { Swatch } from './bits.tsx';
+import { rentNow } from './Deed.tsx';
 import { Players, PlayerStrip } from './Players.tsx';
 import { Assets, Feed, MyPosition, Offers, offersTo, SideTabs } from './Side.tsx';
 import { Stage } from './Stage.tsx';
@@ -74,18 +76,36 @@ function Middle({ s, stage }: { s: GameState; stage: boolean }) {
   );
 }
 
+/** The middle of the board: the game's sign between the two decks, the dice, and what to decide now. */
 function Centre({ s, stage }: { s: GameState; stage?: boolean }) {
   return (
     <>
-      <Globe className="globe" />
-      <span className="deck" style={{ '--tone': 'var(--chance)', top: '4.5%', left: '4%', rotate: '-7deg' } as React.CSSProperties} aria-hidden><span><Landmark i={7} />{DECK_NAMES.chance}</span></span>
-      <span className="deck" style={{ '--tone': 'var(--chest)', top: '4.5%', right: '4.8%', rotate: '6deg' } as React.CSSProperties} aria-hidden><span><Landmark i={2} />{DECK_NAMES.fund}</span></span>
-      <span className="absolute left-1/2 -translate-x-1/2" style={{ top: stage ? '9%' : '30%' }} data-purse="bank"><span className="wordmark uppercase" aria-hidden>{TITLE}</span></span>
-      <div className="absolute left-1/2 -translate-x-1/2" style={{ top: stage ? '32.5%' : '50%' }}><Dice /></div>
-      {s.rules.parkingReward && <p className="num absolute left-1/2 -translate-x-1/2 rounded-full border border-highlight bg-raised font-display font-semibold text-ink" style={{ top: '7%', fontSize: '1.5cqw', padding: '.5cqw 1.4cqw' }} title="Free Parking jackpot">Jackpot {money(s.pot, s.rules)}</p>}
-      {stage && <div className="absolute inset-x-0 bottom-[3%] mx-auto w-[min(94%,29rem)]"><Stage /></div>}
+      <span className="deck" style={{ '--tone': 'var(--chance)', left: '4.4cqw' } as React.CSSProperties} aria-hidden><Icon name="chance" />{DECK_NAMES.chance}</span>
+      <span className="deck" style={{ '--tone': 'var(--chest)', right: '4.4cqw' } as React.CSSProperties} aria-hidden><Icon name="fund" />{DECK_NAMES.fund}</span>
+      <div className="sign" data-purse="bank" aria-hidden><Emblem board={s.rules.board} /><span className="wordmark">{TITLE}</span><small>{BOARDS[s.rules.board].name}</small></div>
+      <div className="dice-spot"><Dice /></div>
+      {s.rules.parkingReward && <p className="jackpot num">Free Parking jackpot {money(s.pot, s.rules)}</p>}
+      {stage ? <div className="absolute inset-x-0 bottom-[3%] mx-auto w-[min(94%,29rem)]"><Stage /></div> : <Here s={s} />}
       <Centrepiece />
     </>
+  );
+}
+
+/** A small board has no room for names, so it names the space that matters now in its middle. */
+function Here({ s }: { s: GameState }) {
+  const seat = useGame((g) => g.table?.seat ?? null);
+  const dest = useGame((g) => g.dest);
+  const i = dest ?? s.auction?.space ?? s.buy ?? s.players[s.turn.p]!.pos;
+  const o = s.own[i];
+  const price = BOARD[i]!.price;
+  return (
+    <button type="button" className="here" onClick={() => openDialog({ k: 'space', space: i })}>
+      {BOARD[i]!.group ? <Swatch i={i} className="h-7 w-3.5" /> : <SpaceIcon i={i} board={s.rules.board} className="size-7 flex-none text-soft" />}
+      <span className="min-w-0">
+        <b className="block truncate font-display text-[15px] leading-tight font-semibold">{spaceName(s.rules, i)}</b>
+        {price > 0 && <span className="num block truncate text-[13px] leading-tight text-soft">{o ? `${o.owner === seat ? 'Yours' : s.players[o.owner]!.name}, ${o.mortgaged ? 'mortgaged' : `rent ${rentNow(s, i)}`}` : `For sale, ${money(price, s.rules)}`}</span>}
+      </span>
+    </button>
   );
 }
 

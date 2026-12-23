@@ -28,7 +28,7 @@ export function HelpDialog() {
       </Part>
       <Part title="Sets and buildings">
         <p>Own every street of a colour and its bare rent doubles. You can then build houses on it, evenly, up to four on each street, and after that a hotel. Rents rise steeply from the third house.</p>
-        <p>Stations earn more the more of them you own: 25, 50, 100, then 200. Utilities charge 4 times the dice, or 10 times if you own both.</p>
+        <p>Railroads or stations earn more the more of them you own: 25, 50, 100, then 200. Utilities charge 4 times the dice, or 10 times if you own both.</p>
       </Part>
       <Part title="Trading"><p>Offer cash, properties and jail cards to anyone, at almost any time. The other player can accept, reject or make a counteroffer. Most matches are won with a good trade.</p></Part>
       <Part title="Running short"><p>Sell buildings for half their cost, or mortgage a property for half its price. A mortgaged property earns no rent until you pay it back with interest. If you owe more than you can raise, you are bankrupt.</p></Part>

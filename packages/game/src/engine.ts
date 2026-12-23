@@ -57,6 +57,9 @@ export function createMatch(rules: Rules, entrants: readonly Entrant[]): GameSta
   };
 }
 
+/** A match kept by an older version, with what has been added to the game since. */
+export const upgradeMatch = (s: GameState): GameState => ({ ...s, rules: { ...s.rules, board: s.rules.board ?? 'us' } });
+
 /** Whether this action rolls dice or draws a card, so needs a verified draw first. */
 export function needsDraw(s: GameState, a: Action): boolean {
   if (a.t === 'begin' || a.t === 'roll') return true;

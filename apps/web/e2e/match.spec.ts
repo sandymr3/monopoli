@@ -51,7 +51,7 @@ test('a declined property goes to auction, and the best bid wins it', async ({ c
   await host.getByLabel('Your own bid').fill('40');
   await host.getByRole('button', { name: 'Bid', exact: true }).click();
   await expect(guest.getByTestId('bid')).toHaveText('$40');
-  await guest.getByRole('button', { name: '$45', exact: true }).click();
+  await guest.getByRole('button', { name: 'Bid $45', exact: true }).click();
   await expect(host.getByTestId('bid')).toHaveText('$45');
   await host.getByRole('button', { name: 'Pass' }).click();
   await expect.poll(async () => (await live(host)).own[space]?.owner).toBe(await seatOf(guest));

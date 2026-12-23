@@ -1,7 +1,7 @@
 /** Small shared pieces. */
 import { Check, Copy } from 'lucide-react';
 import { useState } from 'react';
-import { groupSpaces, GROUPS, GROUP_NAMES, STATIONS, UTILITIES, type GameState } from '@meridian/game';
+import { BOARDS, groupSpaces, GROUPS, GROUP_NAMES, STATIONS, UTILITIES, type GameState, type Group, type Rules } from '@meridian/game';
 import { inkOf, inkOfToken } from '../art/colors.ts';
 import { cx, money } from '../lib/format.ts';
 import { toast } from '../store/game.ts';
@@ -32,11 +32,13 @@ export function CopyButton({ text, label, className = 'btn btn-line btn-sm' }: {
   );
 }
 /** The ten kinds of set, in board order, for progress marks. */
-export const SETS: { key: string; name: string; spaces: readonly number[] }[] = [
-  ...GROUPS.map((g) => ({ key: g as string, name: GROUP_NAMES[g], spaces: groupSpaces(g) })),
-  { key: 'station', name: 'Stations', spaces: STATIONS },
-  { key: 'utility', name: 'Utilities', spaces: UTILITIES },
+export type SetKey = Group | 'station' | 'utility';
+export const SETS: readonly { key: SetKey; spaces: readonly number[] }[] = [
+  ...GROUPS.map((g) => ({ key: g, spaces: groupSpaces(g) })),
+  { key: 'station', spaces: STATIONS },
+  { key: 'utility', spaces: UTILITIES },
 ];
+export const setName = (r: Rules, key: SetKey): string => (key === 'station' ? BOARDS[r.board].stations : key === 'utility' ? 'Utilities' : GROUP_NAMES[key]);
 /** A tick for every property on the board, filled when this player owns it. */
 export function SetTicks({ s, p, className = '' }: { s: GameState; p: number; className?: string }) {
   return (

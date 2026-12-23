@@ -9,7 +9,7 @@ import { describe, FEED_KINDS, sideText, type FeedKind } from '../lib/describe.t
 import { useGame } from '../store/game.ts';
 import { act } from '../store/session.ts';
 import { openDialog, useUi } from '../store/ui.ts';
-import { Buildings, Cash, SETS, Swatch } from './bits.tsx';
+import { Buildings, Cash, setName, SETS, Swatch } from './bits.tsx';
 import { rentNow } from './Deed.tsx';
 import { Tabs } from './Dialog.tsx';
 
@@ -99,7 +99,7 @@ export function Assets({ s, seat }: { s: GameState; seat: number }) {
         const full = have.length === g.spaces.length;
         return (
           <li key={g.key}>
-            <p className="mb-0.5 flex justify-between px-1 text-[12.5px] text-faint"><span>{g.name}</span><span className={cx('num', full && 'font-medium text-note')}>{full ? 'Complete' : `${have.length}/${g.spaces.length}`}</span></p>
+            <p className="mb-0.5 flex justify-between px-1 text-[12.5px] text-faint"><span>{setName(s.rules, g.key)}</span><span className={cx('num', full && 'font-medium text-note')}>{full ? 'Complete' : `${have.length}/${g.spaces.length}`}</span></p>
             {have.map((i) => (
               <button key={i} type="button" className="flex min-h-9 w-full items-center gap-2 rounded-lg px-1.5 text-left hover:bg-lift" onClick={() => openDialog({ k: 'space', space: i })}>
                 <Swatch i={i} className="h-5 w-2" /><span className={cx('min-w-0 flex-1 truncate', s.own[i]!.mortgaged && 'text-faint line-through')}>{spaceName(s.rules, i)}</span>

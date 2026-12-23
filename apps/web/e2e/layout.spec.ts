@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { BOARD_IDS } from '@meridian/game';
 import { LOOKS } from '../src/store/prefs.ts';
 import { create, open, playUntil, seatOf, toRoll } from './helpers.ts';
 
@@ -47,6 +48,62 @@ for (const [name, [width, height]] of Object.entries(SIZES)) {
     await ctx.close();
   });
 }
+
+test('every name on every board fits its space, whole and next to its price', async ({ browser }) => {
+  test.setTimeout(90_000);
+  // The last is the narrowest board with names on it: a phone's board has none until it is zoomed.
+  for (const [width, height] of [SIZES.desktop, SIZES.laptop, SIZES.landscape, [595, 900]] as const) {
+    const ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block', reducedMotion: 'reduce' });
+    const page = await open(ctx);
+    await page.getByRole('button', { name: 'Quick play' }).click();
+    const me = await seatOf(page);
+    await playUntil([page], (s) => toRoll(s, me));
+    await expect.poll(() => page.evaluate(() => window.game.getState().busy)).toBe(false);
+    await page.evaluate(() => document.fonts.ready);
+    for (const board of BOARD_IDS) {
+      for (const mortgaged of [false, true]) {
+        const wrong = await page.evaluate(async ({ board, mortgaged }) => {
+          const s = structuredClone(window.game.getState().shown!);
+          s.rules.board = board;
+          // Everything owned, and once everything mortgaged: the most that can stand on a space.
+          for (const el of document.querySelectorAll<HTMLElement>('.cell:is([data-kind=street], [data-kind=station], [data-kind=utility])')) s.own[Number(el.dataset.space)] = { owner: 0, houses: 0, mortgaged, earned: 0 };
+          window.game.setState({ shown: s });
+          await new Promise((r) => setTimeout(r, 60));
+          const found: string[] = [];
+          for (const cell of document.querySelectorAll<HTMLElement>('.cell')) {
+            const box = cell.getBoundingClientRect();
+            const parts: [string, DOMRect][] = [];
+            for (const name of cell.querySelectorAll('.name')) {
+              const text = name.firstChild as Text;
+              const size = parseFloat(getComputedStyle(name).fontSize);
+              if (size < 11) found.push(`${text.data}: too small`);
+              let from = 0;
+              // A word may end a line only at a space or where a break is allowed.
+              for (const word of text.data.split(/[ \u00ad]/)) {
+                const r = document.createRange();
+                r.setStart(text, from);
+                r.setEnd(text, from + word.length);
+                from += word.length + 1;
+                // The rest of a word that was broken where it may be comes after its hyphen, on the line above.
+                const rects = [...r.getClientRects()].filter((x) => x.width > 0.5);
+                const last = rects.at(-1)!;
+                if (rects.some((x) => x.top !== last.top && !(x === rects[0] && text.data[from - word.length - 2] === '\u00ad'))) found.push(`${text.data}: "${word}" is broken`);
+                parts.push([word, new DOMRect(last.x, last.y + (last.height - size) / 2, last.width, size)]);
+              }
+            }
+            for (const sel of ['.price', '.badge', '.band']) for (const el of cell.querySelectorAll(sel)) parts.push([sel, el.getBoundingClientRect()]);
+            for (const [what, r] of parts) if (r.left < box.left - 0.5 || r.right > box.right + 0.5 || r.top < box.top - 0.5 || r.bottom > box.bottom + 0.5) found.push(`${cell.ariaLabel}: ${what} sticks out`);
+            const over = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+            for (const [k, [a, ra]] of parts.entries()) for (const [b, rb] of parts.slice(k + 1)) if (!(a === '.badge' && b === '.band') && over(ra, rb)) found.push(`${cell.ariaLabel}: ${a} over ${b}`);
+          }
+          return found;
+        }, { board, mortgaged });
+        expect(wrong, `${board} at ${width} x ${height}${mortgaged ? ', mortgaged' : ''}`).toEqual([]);
+      }
+    }
+    await ctx.close();
+  }
+});
 
 test('no accessibility problems on the main screens, in any look', async ({ context }) => {
   test.setTimeout(120_000);

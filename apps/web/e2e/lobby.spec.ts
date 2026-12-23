@@ -14,6 +14,19 @@ test('only the host can change the rules, and everyone sees them', async ({ cont
   await expect(guest.getByRole('radio', { name: /^Fair Start/ })).toHaveAttribute('aria-checked', 'true');
 });
 
+test('the board the host picks is the board everyone plays on', async ({ context }) => {
+  const { host, guest } = await pair(context);
+  await host.getByRole('radio', { name: /^London streets/ }).click();
+  await expect(guest.getByRole('radio', { name: /^London streets/ })).toHaveAttribute('aria-checked', 'true');
+  // Only the names and the money sign change: the rules are still the recommended ones.
+  await expect(guest.getByRole('radio', { name: /^Fair Start/ })).toHaveAttribute('aria-checked', 'true');
+  await start(host, guest);
+  for (const p of [host, guest]) {
+    await expect(p.getByRole('button', { name: /^Mayfair, £400, for sale/ })).toBeVisible();
+    await expect(p.getByRole('button', { name: /^Boardwalk/ })).toHaveCount(0);
+  }
+});
+
 test('the rules that were set are the rules that are played', async ({ context }) => {
   const { host, guest } = await pair(context);
   await host.getByLabel('Starting cash, exact').fill('2222');
@@ -24,7 +37,7 @@ test('the rules that were set are the rules that are played', async ({ context }
   await host.getByRole('switch', { name: 'Trading' }).click();
   await host.getByRole('tab', { name: 'Extras' }).click();
   await host.getByRole('button', { name: /^Property names/ }).click();
-  await host.getByLabel('Accra').fill('Our Street');
+  await host.getByLabel('Mediterranean Avenue').fill('Our Street');
   await host.getByRole('button', { name: 'Save names' }).click();
   await start(host, guest);
   expect((await live(guest)).players.map((p) => p.cash)).toEqual([2222, 2222]);

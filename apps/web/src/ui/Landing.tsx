@@ -3,7 +3,7 @@ import { useEffect, useReducer, useState } from 'react';
 import { standings } from '@meridian/game';
 import { AVATARS, cleanName, formatRoomCode, normaliseRoomCode, TOKENS } from '@meridian/net';
 import { Avatar } from '../art/Avatar.tsx';
-import { Globe, Mark } from '../art/Globe.tsx';
+import { Emblem } from '../art/Emblem.tsx';
 import { Token, TOKEN_NAMES } from '../art/Token.tsx';
 import { TAGLINE, TITLE } from '../brand.ts';
 import { forgetMatch, keptMatches, roomLink, type Kept, type Plan } from '../net/connect.ts';
@@ -46,15 +46,12 @@ export function Landing() {
   });
   return (
     <main className="table-top relative min-h-dvh overflow-x-clip">
-      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
-        <Globe className="absolute top-1/2 left-[-22rem] h-[62rem] w-[62rem] -translate-y-1/2 text-accent opacity-[0.17] max-lg:top-[-6rem] max-lg:left-1/2 max-lg:h-[44rem] max-lg:w-[44rem] max-lg:-translate-x-1/2 max-lg:translate-y-0 max-lg:opacity-[0.1]" />
-      </div>
       <div className="relative mx-auto grid min-h-dvh max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-x-16 gap-y-8 px-5 pt-6 pb-24 lg:grid-cols-[minmax(0,1fr)_27rem]">
         <section className="max-lg:text-center">
-          <Mark size="3rem" className="text-accent max-lg:mx-auto" />
-          <h1 className="mt-5 text-6xl leading-none font-semibold tracking-tight sm:text-7xl">{TITLE}</h1>
-          <p className="mt-4 text-xl text-soft max-lg:mx-auto">{TAGLINE}</p>
-          <p className="mt-3 max-w-md text-faint max-lg:mx-auto max-sm:hidden">
+          <Emblem board="world" className="w-88 max-w-full max-lg:mx-auto max-lg:w-64 max-sm:w-44" />
+          <h1 className="mt-6 text-7xl leading-none font-bold tracking-tight max-sm:mt-3 max-sm:text-5xl">{TITLE}</h1>
+          <p className="mt-4 text-xl text-soft max-lg:mx-auto max-sm:mt-2 max-sm:text-lg">{TAGLINE}</p>
+          <p className="mt-3 max-w-md text-[16px] text-soft max-lg:mx-auto max-sm:hidden">
             A property-trading board game for 2 to 8 friends, each on their own screen. No account, no download. Every dice roll is made and checked by all players together.
           </p>
           <nav className="mt-7 flex flex-wrap gap-2 max-lg:justify-center max-sm:mt-5" aria-label="More">

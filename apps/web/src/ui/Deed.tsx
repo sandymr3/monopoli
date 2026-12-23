@@ -1,6 +1,6 @@
-import { BOARD, buildCost, GROUP_NAMES, ownsGroup, rentFor, siblings, spaceName, type GameState } from '@meridian/game';
+import { BOARD, BOARDS, buildCost, GROUP_NAMES, ownsGroup, rentFor, siblings, spaceName, type GameState } from '@meridian/game';
 import { inkOf } from '../art/colors.ts';
-import { Landmark } from '../art/Landmark.tsx';
+import { SpaceIcon } from '../art/SpaceIcon.tsx';
 import { cx, money } from '../lib/format.ts';
 
 /** A property's title deed, with the rent that applies now picked out. */
@@ -19,17 +19,17 @@ export function Deed({ i, s, small }: { i: number; s: GameState; small?: boolean
           ['Hotel', m(sp.rents[5]!), o?.houses === 5],
         ]
       : sp.kind === 'station'
-        ? [1, 2, 3, 4].map((n): [string, string, boolean] => [`${n} station${n > 1 ? 's' : ''} owned`, m(25 * 2 ** (n - 1)), have === n])
+        ? [1, 2, 3, 4].map((n): [string, string, boolean] => [`${n} ${n > 1 ? BOARDS[s.rules.board].stations.toLowerCase() : BOARDS[s.rules.board].station.toLowerCase()} owned`, m(25 * 2 ** (n - 1)), have === n])
         : [['1 utility owned', '4× dice', have === 1], ['Both owned', '10× dice', have === 2]];
   return (
     <div className={cx('deed pb-2.5', small ? 'text-[13px]' : 'text-[15px]')} data-testid="deed">
       {sp.group && <div className={cx('border-b border-keyline', small ? 'h-4' : 'h-6')} style={{ background: inkOf(i) }} aria-hidden />}
       <div className="flex items-center gap-2 px-3.5 pt-2">
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] text-faint">{sp.group ? GROUP_NAMES[sp.group] : sp.kind === 'station' ? 'Station' : 'Utility'}</p>
-          <p className={cx('truncate font-display leading-tight font-semibold', small ? 'text-[17px]' : 'text-[21px]')}>{spaceName(s.rules, i)}</p>
+          <p className="text-[13px] text-faint">{sp.group ? GROUP_NAMES[sp.group] : sp.kind === 'station' ? BOARDS[s.rules.board].station : 'Utility'}</p>
+          <p className={cx('font-display leading-tight font-semibold break-words', small ? 'text-[17px]' : 'text-[21px]')}>{spaceName(s.rules, i)}</p>
         </div>
-        <Landmark i={i} className={cx('flex-none', small ? 'size-9 text-soft' : 'size-12 text-soft')} />
+        <SpaceIcon i={i} board={s.rules.board} className={cx('flex-none text-soft', small ? 'size-9' : 'size-12')} />
       </div>
       <dl className="num mt-1.5 px-2">
         {rows.map(([k, v, now]) => (

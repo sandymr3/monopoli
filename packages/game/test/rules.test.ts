@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BOARD, CHANCE, CLASSIC, cleanRules, danger, FUND, GROUPS, groupSpaces, hashState, OWNABLE, presetOf, presetRules, prompt, REFEREE, rentFor, worth, type GameState,
+  BOARD, BOARD_IDS, BOARDS, cardText, CHANCE, CLASSIC, cleanRules, danger, FUND, GROUPS, groupSpaces, hashState, NAME_LENGTH, OWNABLE, presetOf, presetRules, prompt, REFEREE, rentFor, spaceName, upgradeMatch, worth,
+  type BoardId, type GameState,
 } from '../src/index.ts';
 import { act, balanced, grant, has, match, pays, put, roll } from './helpers.ts';
 
@@ -15,7 +16,51 @@ describe('the board', () => {
     expect(GROUPS.map((g) => groupSpaces(g).length)).toEqual([2, 3, 3, 3, 3, 3, 3, 2]);
     expect(CHANCE).toHaveLength(16);
     expect(FUND).toHaveLength(16);
-    expect(new Set(BOARD.filter((s) => s.price).map((s) => s.name)).size).toBe(OWNABLE.length);
+  });
+  // Written by colour, apart from the board table, because a name in the wrong colour is what players complained about.
+  const OFFICIAL: Record<BoardId, Record<string, string[]>> = {
+    us: {
+      brown: ['Mediterranean Avenue', 'Baltic Avenue'], sky: ['Oriental Avenue', 'Vermont Avenue', 'Connecticut Avenue'], pink: ['St. Charles Place', 'States Avenue', 'Virginia Avenue'], orange: ['St. James Place', 'Tennessee Avenue', 'New York Avenue'],
+      red: ['Kentucky Avenue', 'Indiana Avenue', 'Illinois Avenue'], yellow: ['Atlantic Avenue', 'Ventnor Avenue', 'Marvin Gardens'], green: ['Pacific Avenue', 'North Carolina Avenue', 'Pennsylvania Avenue'], navy: ['Park Place', 'Boardwalk'],
+      station: ['Reading Railroad', 'Pennsylvania Railroad', 'B. & O. Railroad', 'Short Line'], utility: ['Electric Company', 'Water Works'],
+    },
+    london: {
+      brown: ['Old Kent Road', 'Whitechapel Road'], sky: ['The Angel, Islington', 'Euston Road', 'Pentonville Road'], pink: ['Pall Mall', 'Whitehall', 'Northumberland Avenue'], orange: ['Bow Street', 'Marlborough Street', 'Vine Street'],
+      red: ['Strand', 'Fleet Street', 'Trafalgar Square'], yellow: ['Leicester Square', 'Coventry Street', 'Piccadilly'], green: ['Regent Street', 'Oxford Street', 'Bond Street'], navy: ['Park Lane', 'Mayfair'],
+      station: ['King\u2019s Cross Station', 'Marylebone Station', 'Fenchurch St. Station', 'Liverpool St. Station'], utility: ['Electric Company', 'Water Works'],
+    },
+    world: {
+      brown: ['Gdynia', 'Taipei'], sky: ['Tokyo', 'Barcelona', 'Athens'], pink: ['Istanbul', 'Kyiv', 'Toronto'], orange: ['Rome', 'Shanghai', 'Vancouver'],
+      red: ['Sydney', 'New York', 'London'], yellow: ['Beijing', 'Hong Kong', 'Jerusalem'], green: ['Paris', 'Belgrade', 'Cape Town'], navy: ['Riga', 'Montreal'],
+      station: ['Meridian Rail', 'Meridian Cruise', 'Meridian Air', 'Meridian Space'], utility: ['Solar Energy', 'Wind Energy'],
+    },
+  };
+  it.each(BOARD_IDS)('has every name in its official colour: %s', (board) => {
+    const got: Record<string, string[]> = {};
+    for (const i of OWNABLE) (got[BOARD[i]!.group ?? BOARD[i]!.kind] ??= []).push(spaceName({ board, names: {} }, i));
+    expect(got).toEqual(OFFICIAL[board]);
+    const all = Object.values(got).flat();
+    expect(new Set(all).size).toBe(28);
+    expect(Math.max(...all.map((n) => n.length))).toBeLessThanOrEqual(NAME_LENGTH);
+  });
+});
+
+describe('the words on a card', () => {
+  it.each(BOARD_IDS)('match what the card does: %s', (board) => {
+    const rules = { ...CLASSIC, board, currency: BOARDS[board].currency };
+    for (const k of [...CHANCE, ...FUND]) {
+      const text = cardText(k, rules);
+      expect(text).not.toMatch(/[{}]/);
+      expect(text.length).toBeLessThanOrEqual(120);
+      if (k.fx.k === 'goto') expect(text).toContain(`Advance to ${BOARD[k.fx.to]!.names[board]}.`);
+      if (k.fx.k === 'cash') expect(text).toContain(`${k.fx.n > 0 ? 'Collect' : 'Pay'} ${rules.currency}${Math.abs(k.fx.n)}.`);
+      if (k.fx.k === 'station') expect(text).toContain(`the next ${BOARDS[board].station.toLowerCase()}.`);
+    }
+  });
+  it('use the names the host has given', () => {
+    const rules = cleanRules({ board: 'london', names: { 39: 'Our Street' } });
+    expect(CHANCE.map((k) => cardText(k, rules)).filter((t) => t.includes('Our Street'))).toHaveLength(1);
+    expect(cardText({ text: '{to} {constructor} {n}', fx: { k: 'jail' } }, rules)).toBe('{to} {constructor} {n}');
   });
 });
 
@@ -344,10 +389,24 @@ describe('settings', () => {
     expect(r).toMatchObject({ startCash: 10000, jailTries: 1, rent: true, win: 'last', names: { 1: 'Delhi' } });
     expect(r.chanceDeck).toEqual([{ text: '<b>', fx: { k: 'cash', n: 1000 } }, { text: 'A quiet day.', fx: { k: 'cash', n: 0 } }]);
     expect(cleanRules(null)).toEqual(presetRules('fair'));
+    expect(cleanRules({ board: 'atlantis' }).board).toBe('us');
+  });
+  it('keeps the names the host gave, and drops those the board already has', () => {
+    const long = 'A very long name for one small street';
+    expect(cleanRules({ board: 'london', names: { 37: 'Park Place', 39: 'Mayfair', 1: long } }).names).toEqual({ 1: long.slice(0, NAME_LENGTH), 37: 'Park Place' });
   });
   it('knows its presets', () => {
     for (const id of ['fair', 'classic', 'short', 'long'] as const) expect(presetOf(presetRules(id))).toBe(id);
     expect(presetOf({ ...CLASSIC, startCash: 1550 })).toBeNull();
+    // Another board or currency is a matter of taste, not of rules.
+    expect(presetOf({ ...presetRules('short'), board: 'london', currency: '\u00a3' })).toBe('short');
+  });
+  it('opens a match kept by an older version', () => {
+    const old = structuredClone(match()) as unknown as { rules: { board?: string } };
+    delete old.rules.board;
+    const s = upgradeMatch(old as unknown as GameState);
+    expect(spaceName(s.rules, 39)).toBe('Boardwalk');
+    expect(hashState(s)).toBe(hashState(match()));
   });
 });
 

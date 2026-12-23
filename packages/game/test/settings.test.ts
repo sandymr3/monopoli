@@ -4,7 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  apply, createMatch, deadline, minBid, prompt, REFEREE, rentFor, RULE_DEFS, seatBonus, SEAT_BONUS, simulate, buildCost, CLASSIC, type GameState, type RuleDef, type Rules,
+  apply, BOARD_IDS, createMatch, deadline, minBid, prompt, REFEREE, rentFor, RULE_DEFS, seatBonus, SEAT_BONUS, simulate, spaceName, buildCost, CLASSIC, type GameState, type RuleDef, type Rules,
 } from '../src/index.ts';
 import { act, balanced, grant, has, match, pays, put, roll } from './helpers.ts';
 
@@ -18,6 +18,7 @@ const event = (rules: Partial<Rules>) => {
 };
 
 const CASES: Record<RuleDef['key'], () => void> = {
+  board: () => expect(BOARD_IDS.map((board) => spaceName(match({ board }).rules, 39))).toEqual(['Boardwalk', 'Mayfair', 'Montreal']),
   startCash: () => expect(match({ startCash: 900 }).players[0]!.cash).toBe(900),
   fairStart: () => {
     const s = match({ fairStart: true }, 4);

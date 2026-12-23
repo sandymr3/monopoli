@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react';
 import { formatRoomCode } from '@meridian/net';
-import { Globe } from './art/Globe.tsx';
+import { Emblem } from './art/Emblem.tsx';
 import { useGame } from './store/game.ts';
 import { leave } from './store/session.ts';
 import { useUi, type DialogState } from './store/ui.ts';
@@ -41,7 +41,7 @@ function Connecting() {
   return (
     <main className="table-top grid min-h-dvh place-items-center overflow-hidden px-5 text-center">
       <div>
-        <Globe className="mx-auto size-64 text-accent [animation:drift_60s_linear_infinite]" />
+        <Emblem board="world" waiting className="mx-auto w-72 max-w-full" />
         <h1 className="mt-6 text-2xl">{code ? `Joining ${formatRoomCode(code)}` : 'Setting the table'}</h1>
         <p className="mx-auto mt-2 max-w-sm text-soft" role="status">{blocked ? 'Someone in the room was found, but your network or theirs blocks a direct connection. Trying to reach you through another player.' : code ? 'Looking for the other players. This usually takes a few seconds.' : 'Connecting to the matchmaking relays.'}</p>
         <button type="button" className="btn btn-line mt-6" onClick={() => leave()}>Cancel</button>

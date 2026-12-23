@@ -3,9 +3,10 @@
 A property-trading board game for 2 to 8 friends, each on their own device. It runs entirely in
 the browser: there is no server, no account and nothing to install.
 
-Classic rules on an original world-cities board: auctions, trading with counteroffers, houses and
-hotels, mortgages, jail, two decks of cards and bankruptcy. The host can change more than fifty
-house rules. Bots fill empty seats, or play you offline.
+Classic rules on a board the host picks: US streets, London streets or world cities, each in its usual
+colours. With auctions, trading and counteroffers, houses and hotels, mortgages, jail, two decks of
+cards and bankruptcy. The host can change more than fifty house rules. Bots fill empty seats, or play
+you offline.
 
 ## Play
 
