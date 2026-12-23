@@ -60,8 +60,8 @@ export const deal = (p: Page, houses: Record<number, number>): Promise<void> => 
   s.players[g.table!.seat!]!.cash = 1500;
   window.game.setState({ live: s, shown: s });
 }, houses);
-/** It's this seat's move and rolling is all it can do. */
-export const toRoll = (s: State, p: number): boolean => s.turn.p === p && s.turn.canRoll && s.buy === null && !s.rent && !s.auction && !s.debts.length;
+/** It's this seat's move and rolling is all it can do. Not in Jail: there it could pay as well, and has another panel. */
+export const toRoll = (s: State, p: number): boolean => s.turn.p === p && s.turn.canRoll && !s.players[p]!.jailed && s.buy === null && !s.rent && !s.auction && !s.debts.length;
 export const seatOf = (p: Page): Promise<number> => p.evaluate(() => window.game.getState().table!.seat!);
 
 /** One press of the obvious button, if it's this page's move. */
