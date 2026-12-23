@@ -83,7 +83,7 @@ function People({ host }: { host: boolean }) {
       <div className="hairline border-b bg-raised px-5 py-4">
         <p className="text-[14px] font-semibold text-soft">Room code</p>
         <p className="num font-display text-[2.6rem] leading-none font-semibold tracking-[0.06em]" data-testid="room-code">{formatRoomCode(room.code)}</p>
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="mt-3 grid max-w-md grid-cols-2 gap-2 [&>:first-child:nth-last-child(odd)]:col-span-2">
           <CopyButton text={link} label="Copy invite link" className={cx('btn btn-sm', host && players.length < MIN_PLAYERS ? 'btn-main' : 'btn-line')} />
           {'share' in navigator && <button type="button" className="btn btn-sm btn-line" onClick={() => void navigator.share({ title: TITLE, url: link }).catch(() => {})}><Link2 />Share</button>}
           <button type="button" className="btn btn-sm btn-line" onClick={() => setQr(true)}><QrIcon />QR code</button>

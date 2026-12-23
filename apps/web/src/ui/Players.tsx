@@ -72,21 +72,28 @@ export function PlayerStrip({ s, wrap }: { s: GameState; wrap?: boolean }) {
   const narrow = !wrap && s.players.length > 3;
   return (
     <div className="@container flex-none">
-      <section aria-label="Players" className={wrap ? cx('grid gap-1.5', s.players.length === 4 ? 'grid-cols-2' : 'grid-cols-[repeat(auto-fit,minmax(8.25rem,1fr))]') : cx('flex gap-1.5 overflow-x-auto px-2 py-1.5', narrow && '@max-[31rem]:gap-1 @max-[31rem]:px-1.5')} style={{ scrollbarWidth: 'none' }}>
+      <section aria-label="Players" className={wrap ? cx('grid gap-1.5', s.players.length === 4 ? 'grid-cols-2' : 'grid-cols-[repeat(auto-fit,minmax(8.25rem,1fr))]') : cx('flex gap-1.5 overflow-x-auto px-2 py-1.5', narrow && '@max-[36rem]:gap-1 @max-[36rem]:px-1.5')} style={{ scrollbarWidth: 'none' }}>
         {inTurn(s).map((p) => {
           const me = s.players[p]!;
           const turn = s.begun && !s.over && s.turn.p === p;
-          const gone = me.out && 'opacity-60 grayscale';
+          const gone = me.out ? 'opacity-60 grayscale' : '';
+          const signs = (me.jailed || me.awaySince !== null) && <>{me.jailed && <Lock className="text-note" aria-label="In Jail" />}{me.awaySince !== null && <WifiOff className="text-bad" aria-label="Offline" />}</>;
           return (
             <button key={p} type="button" data-testid="player" data-purse={p} data-name={me.name} data-cash={me.cash} data-turn={turn} onClick={() => openDialog({ k: 'portfolio', p })}
               ref={(el) => { if (el && turn && !wrap) el.parentElement!.scrollTo({ left: el.offsetLeft - 60, behavior: 'smooth' }); }}
-              className={cx('flex min-w-0 flex-none grow items-center gap-2.5 rounded-xl border py-1 pr-3 pl-1.5 text-left', turn ? 'border-highlight bg-highlight/14' : 'border-line bg-surface', narrow && '@max-[31rem]:gap-1 @max-[31rem]:px-1')}>
-              <span className={cx('relative flex-none', gone, narrow && '@max-[31rem]:hidden')}><Avatar n={me.avatar} size="1.9rem" /><Token token={me.token} size="1.05rem" className="absolute -right-1.5 -bottom-1" /></span>
-              {narrow && <Token token={me.token} size="1.25rem" className={cx('flex-none @min-[31rem]:hidden', gone)} />}
+              className={cx('flex min-w-0 flex-none grow items-center gap-2.5 rounded-xl border py-1 pr-3 pl-1.5 text-left', turn ? 'border-highlight bg-highlight/14' : 'border-line bg-surface', narrow && '@max-[36rem]:gap-1 @max-[36rem]:px-1')}>
+              <span className={cx('relative flex-none', gone, narrow && '@max-[36rem]:hidden')}><Avatar n={me.avatar} size="1.9rem" /><Token token={me.token} size="1.05rem" className="absolute -right-1.5 -bottom-1" /></span>
+              {narrow && (
+                <span className="flex flex-none flex-col items-center gap-px @min-[36rem]:hidden">
+                  <Token token={me.token} size="1.25rem" className={gone} />
+                  {/* Under the token, so that the name keeps its width. */}
+                  {signs && <span className="flex [&_svg]:size-3.5">{signs}</span>}
+                </span>
+              )}
               <span className="min-w-0 flex-1">
                 {/* The cash decides the width, so that a long name pushes nobody off the row. */}
-                <span className="flex w-0 min-w-full items-center gap-1 text-[13px] leading-tight text-soft [&_svg]:size-3.5 [&_svg]:flex-none"><span className="truncate">{p === seat ? 'You' : me.name}</span>{me.jailed && <Lock className="text-note" aria-label="In Jail" />}{me.awaySince !== null && <WifiOff className="text-bad" aria-label="Offline" />}</span>
-                {me.out ? <span className="text-[13px] text-faint">Out</span> : <Cash v={me.cash} s={s} className={cx('block font-display text-[15px] leading-tight font-semibold', danger(s, p) === 'critical' && 'text-bad')} />}
+                <span className="flex w-0 min-w-full items-center gap-1 text-[13px] leading-tight text-soft [&_svg]:size-3.5 [&_svg]:flex-none"><span className="truncate">{p === seat ? 'You' : me.name}</span>{signs && <span className={cx('flex flex-none gap-1', narrow && '@max-[36rem]:hidden')}>{signs}</span>}</span>
+                {me.out ? <span className="block text-[13px] leading-[1.45] text-faint">Out</span> : <Cash v={me.cash} s={s} className={cx('block font-display text-[15px] leading-tight font-semibold', danger(s, p) === 'critical' && 'text-bad')} />}
               </span>
             </button>
           );
