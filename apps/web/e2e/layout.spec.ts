@@ -54,6 +54,19 @@ for (const [name, [width, height, least]] of Object.entries(SIZES)) {
     expect(board.width).toBeGreaterThan(least);
     expect(Math.abs(board.width - board.height)).toBeLessThan(2);
     for (const x of [page.getByRole('button', { name: /^Roll/ }), page.getByRole('button', { name: 'Menu', exact: true }), ...(await page.getByTestId('player').all())]) await expect(x).toBeInViewport({ ratio: 0.99 });
+    // The most that can stand on a player's card: in Jail, away, short of cash, and worth a lot.
+    const wide = await page.evaluate(async (me) => {
+      const s = structuredClone(window.game.getState().live!);
+      s.players.forEach((p, i) => { if (i !== me) Object.assign(p, { jailed: true, awaySince: s.now, cash: 90 }); });
+      for (const [k, i] of [31, 32, 34, 26, 27, 29, 21, 23, 24].entries()) s.own[i] = { owner: (me + 1 + Math.floor(k / 3)) % s.players.length, houses: 5, mortgaged: false, earned: 0 };
+      window.game.setState({ live: s, shown: s, tx: {} });
+      await new Promise((r) => requestAnimationFrame(r));
+      return [...document.querySelectorAll('[data-testid=player]')].flatMap((card) => {
+        const { left, right } = card.getBoundingClientRect();
+        return [...card.querySelectorAll('.num, [title]')].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.left < left + 1 || r.right > right - 4); }).map((el) => `${card.getAttribute('data-name')}: ${el.textContent}`);
+      });
+    }, me);
+    expect(wide).toEqual([]);
     await ctx.close();
   });
 }

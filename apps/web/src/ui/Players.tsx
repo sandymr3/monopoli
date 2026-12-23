@@ -34,9 +34,16 @@ const Card = memo(function Card({ s, p, mine, tx, tight, low }: { s: GameState; 
   const risk = danger(s, p);
   const total = money(worth(s, p).total, s.rules);
   const gone = me.out && 'opacity-60 grayscale';
+  // There is room for one of them in words, the most urgent. The others are only a sign.
+  const signs = [
+    me.awaySince !== null && { icon: <WifiOff />, text: 'Offline', tone: 'text-bad' },
+    risk === 'critical' && { icon: <AlertTriangle />, text: 'At risk', tone: 'text-bad', why: 'One bad landing could bankrupt them' },
+    me.jailed && { icon: <Lock />, text: 'In Jail', tone: 'text-note' },
+    risk === 'low' && { icon: <AlertTriangle />, text: 'Low cash', tone: 'text-note' },
+  ].filter((x) => !!x);
   return (
     <button type="button" data-testid="player" data-purse={p} data-name={me.name} data-cash={me.cash} data-turn={turn} onClick={() => openDialog({ k: 'portfolio', p })}
-      aria-label={`${me.name}${mine ? ' (you)' : ''}: ${money(me.cash, s.rules)} cash, net worth ${total}, ${count(owned(s, p).length, 'property', 'properties')}, on ${spaceName(s.rules, me.pos)}${turn ? ', playing now' : ''}${me.out ? ', out of the match' : ''}. Show properties.`}
+      aria-label={`${me.name}${mine ? ' (you)' : ''}: ${money(me.cash, s.rules)} cash, net worth ${total}, ${count(owned(s, p).length, 'property', 'properties')}, on ${spaceName(s.rules, me.pos)}${turn ? ', playing now' : ''}${me.out ? ', out of the match' : signs.map((x) => `, ${x.text}`).join('')}. Show properties.`}
       className={cx('w-full min-w-0 rounded-xl border px-2.5 text-left transition-colors', tight ? 'py-1.5' : 'py-2', turn ? 'border-highlight bg-highlight/14' : 'border-line bg-surface hover:border-edge', me.out && 'text-faint')}>
       <span className="flex items-center gap-3">
         <span className="relative flex-none"><Avatar n={me.avatar} size={tight ? '2.1rem' : '2.4rem'} className={cx(gone)} /><Token token={me.token} size="1.25rem" className={cx('absolute -right-1.5 -bottom-1', gone)} /></span>
@@ -50,9 +57,7 @@ const Card = memo(function Card({ s, p, mine, tx, tight, low }: { s: GameState; 
           <span className="flex items-center gap-2 text-[13px] leading-snug whitespace-nowrap text-faint [&_svg]:size-3.5">
             {me.out ? <span>{me.out.why === 'forfeit' ? 'Left the match' : 'Bankrupt'}</span> : (
               <>
-                {me.jailed && <span className="inline-flex items-center gap-1 text-note"><Lock />In Jail</span>}
-                {me.awaySince !== null && <span className="inline-flex items-center gap-1 text-bad"><WifiOff />Offline</span>}
-                {risk !== 'ok' && <span className={cx('inline-flex items-center gap-1', risk === 'critical' ? 'text-bad' : 'text-note')} title={risk === 'critical' ? 'One bad landing could bankrupt them' : undefined}><AlertTriangle />{risk === 'critical' ? 'At risk' : 'Low cash'}</span>}
+                {signs.map((x, k) => <span key={x.text} className={cx('inline-flex items-center gap-1', x.tone)} title={x.why ?? x.text}>{x.icon}{k === 0 && x.text}</span>)}
                 {low && <SetBars s={s} p={p} className="min-w-0 !flex-nowrap overflow-hidden" />}
                 {tx ? <span key={tx.key} className={cx('num ml-auto font-medium', tx.amount > 0 ? 'text-good' : 'text-bad')} title={WHY[tx.why]} style={{ animation: 'rise .3s' }}>{tx.amount > 0 ? '+' : ''}{money(tx.amount, s.rules)}</span>
                   : !low && <span className="num ml-auto">worth {total}</span>}
