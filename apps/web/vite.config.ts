@@ -35,8 +35,8 @@ export default defineConfig({
         start_url: './',
         scope: './',
         display: 'standalone',
-        theme_color: '#0b1220',
-        background_color: '#0b1220',
+        theme_color: '#dfe3da',
+        background_color: '#dfe3da',
         categories: ['games'],
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },

@@ -21,26 +21,26 @@ export function Deed({ i, s, small }: { i: number; s: GameState; small?: boolean
       : sp.kind === 'station'
         ? [1, 2, 3, 4].map((n): [string, string, boolean] => [`${n} station${n > 1 ? 's' : ''} owned`, m(25 * 2 ** (n - 1)), have === n])
         : [['1 utility owned', '4× dice', have === 1], ['Both owned', '10× dice', have === 2]];
-  const light = sp.group === 'yellow' || sp.group === 'sky' || sp.group === 'orange';
   return (
-    <div className={cx('deed p-2.5', small ? 'text-[12.5px]' : 'text-[14px]')} data-testid="deed">
-      <div className="relative flex items-center gap-2 overflow-hidden rounded-[5px] px-3 py-2" style={{ background: inkOf(i), color: light ? '#101827' : '#fff' }}>
+    <div className={cx('deed pb-2.5', small ? 'text-[13px]' : 'text-[15px]')} data-testid="deed">
+      {sp.group && <div className={cx('border-b border-keyline', small ? 'h-4' : 'h-6')} style={{ background: inkOf(i) }} aria-hidden />}
+      <div className="flex items-center gap-2 px-3.5 pt-2">
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] opacity-85">{sp.group ? GROUP_NAMES[sp.group] : sp.kind === 'station' ? 'Station' : 'Utility'}</p>
+          <p className="text-[13px] text-faint">{sp.group ? GROUP_NAMES[sp.group] : sp.kind === 'station' ? 'Station' : 'Utility'}</p>
           <p className={cx('truncate font-display leading-tight font-semibold', small ? 'text-[17px]' : 'text-[21px]')}>{spaceName(s.rules, i)}</p>
         </div>
-        <Landmark i={i} className={cx('flex-none', small ? 'size-9' : 'size-12')} />
+        <Landmark i={i} className={cx('flex-none', small ? 'size-9 text-soft' : 'size-12 text-soft')} />
       </div>
-      <dl className="num mt-2 px-1.5">
+      <dl className="num mt-1.5 px-2">
         {rows.map(([k, v, now]) => (
-          <div key={k} className={cx('flex justify-between rounded px-1.5 leading-[1.55]', now && !o?.mortgaged && 'bg-[#101827] font-semibold text-paper')}>
+          <div key={k} className={cx('flex justify-between rounded px-1.5 leading-[1.55]', now && !o?.mortgaged && 'bg-highlight/22 font-semibold')}>
             <dt>{k}</dt><dd>{v}</dd>
           </div>
         ))}
       </dl>
-      <div className="mx-3 mt-2 flex justify-between border-t border-navy/20 pt-1.5 text-[#46536a]">
-        {sp.kind === 'street' ? <span>House <b className="num font-semibold text-navy">{m(buildCost(s, i))}</b></span> : <span />}
-        <span>Mortgage <b className="num font-semibold text-navy">{m(sp.mortgage)}</b></span>
+      <div className="mx-3 mt-2 flex justify-between border-t border-line pt-1.5 text-soft">
+        {sp.kind === 'street' ? <span>House <b className="num font-semibold text-ink">{m(buildCost(s, i))}</b></span> : <span />}
+        <span>Mortgage <b className="num font-semibold text-ink">{m(sp.mortgage)}</b></span>
       </div>
     </div>
   );

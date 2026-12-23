@@ -1,13 +1,24 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="daylight" data-colours="classic">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
-    <meta name="theme-color" content="#0b1220" />
-    <meta name="description" content="Buy, build and trade your way around the world. A property-trading board game for 2 to 8 friends, free in the browser." />
+    <meta name="theme-color" content="#dfe3da" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#262c2e" media="(prefers-color-scheme: dark)" />
+    <meta name="description" content="Buy, build and trade your way around the board. A property-trading game for 2 to 8 friends, free in the browser." />
     <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <title>Meridian</title>
+    <script>
+      // Puts on the chosen look before anything is drawn, so nothing flashes. The rest is in src/store/prefs.ts.
+      (function () {
+        var kept = {};
+        try { kept = JSON.parse(localStorage.getItem('meridian.prefs')) || {}; } catch (e) {}
+        var root = document.documentElement;
+        root.dataset.theme = /^(daylight|dusk|sand|contrast)$/.test(kept.look) ? kept.look : matchMedia('(prefers-color-scheme: dark)').matches ? 'dusk' : 'daylight';
+        root.dataset.colours = kept.colours === 'friendly' ? 'friendly' : 'classic';
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

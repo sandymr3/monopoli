@@ -1,7 +1,6 @@
 import { Eye, EyeOff, Send, Smile } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Avatar } from '../art/Avatar.tsx';
-import { inkOfToken } from '../art/colors.ts';
 import { cx, timeOfDay } from '../lib/format.ts';
 import { REACTION_EMOJI, REACTION_NAMES } from '../present/presenter.ts';
 import { useGame } from '../store/game.ts';
@@ -52,29 +51,29 @@ export function ChatPanel({ className = '', untitled }: { className?: string; un
         <button type="button" className="btn btn-quiet btn-sm" onClick={() => setPrefs({ hideChat: !hidden })}>{hidden ? <Eye /> : <EyeOff />}{hidden ? 'Show messages' : 'Mute chat'}</button>
       </header>
       <ol ref={list} className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-3 py-2" tabIndex={0} aria-label="Messages" aria-live="polite">
-        {shown.length === 0 && <li className="grid h-full place-items-center text-center text-mist">{hidden ? 'Messages are muted for you.' : 'No messages yet. Say hello.'}</li>}
+        {shown.length === 0 && <li className="grid h-full place-items-center text-center text-faint">{hidden ? 'Messages are muted for you.' : 'No messages yet. Say hello.'}</li>}
         {shown.map((l) => l.pid === null ? (
-          <li key={l.id} className="text-center text-[12.5px] text-mist">{l.text} <time className="opacity-70">{timeOfDay(l.at)}</time></li>
+          <li key={l.id} className="text-center text-[12.5px] text-faint">{l.text} <time>{timeOfDay(l.at)}</time></li>
         ) : (
           <li key={l.id} className={cx('flex gap-2', l.pid === table.pid && 'flex-row-reverse text-right')}>
             <Avatar n={l.avatar} size="1.75rem" />
             <div className="min-w-0 max-w-[82%]">
-              <p className="text-[12px] text-mist"><span className="font-medium" style={{ color: member(l.pid) ? `color-mix(in oklab, ${inkOfToken(member(l.pid)!.token)}, white 45%)` : undefined }}>{l.name}</span> <time>{timeOfDay(l.at)}</time></p>
-              <p className={cx('mt-0.5 inline-block rounded-xl px-3 py-1.5 text-left break-words', l.pid === table.pid ? 'rounded-tr-sm bg-emerald/20' : 'rounded-tl-sm bg-slate')}>{l.text}</p>
+              <p className="text-[12px] text-faint"><span className="font-semibold text-soft">{l.name}</span> <time>{timeOfDay(l.at)}</time></p>
+              <p className={cx('mt-0.5 inline-block rounded-xl px-3 py-1.5 text-left break-words', l.pid === table.pid ? 'rounded-tr-sm bg-accent/20' : 'rounded-tl-sm bg-raised')}>{l.text}</p>
             </div>
           </li>
         ))}
       </ol>
-      <p className="h-5 px-3 text-[12.5px] text-mist" aria-live="polite">{writers.length > 0 && !hidden && <>{writers.slice(0, 2).join(' and ')} {writers.length === 1 ? 'is' : 'are'} typing<Dots /></>}</p>
+      <p className="h-5 px-3 text-[12.5px] text-faint" aria-live="polite">{writers.length > 0 && !hidden && <>{writers.slice(0, 2).join(' and ')} {writers.length === 1 ? 'is' : 'are'} typing<Dots /></>}</p>
       {emoji && (
         <div className="hairline flex flex-wrap gap-0.5 border-t px-2 pt-1.5">
-          {EMOJI.map((e) => <button key={e} type="button" className="grid size-8 place-items-center rounded-lg text-lg hover:bg-slate" onClick={() => change([...text, ...e].slice(0, 240).join(''))}>{e}</button>)}
+          {EMOJI.map((e) => <button key={e} type="button" className="grid size-8 place-items-center rounded-lg text-lg hover:bg-lift" onClick={() => change([...text, ...e].slice(0, 240).join(''))}>{e}</button>)}
         </div>
       )}
       <form className="flex items-center gap-1.5 p-2 pt-1.5" onSubmit={(e) => { e.preventDefault(); send(); }}>
         <button type="button" className="icon-btn" aria-label="Emoji" aria-expanded={emoji} onClick={() => setEmoji(!emoji)}><Smile /></button>
         <input className="field !min-h-10" aria-label="Message" placeholder="Message" value={text} maxLength={240} autoComplete="off" onChange={(e) => change(e.target.value)} />
-        <button type="submit" className="icon-btn text-mint" aria-label="Send" disabled={!text.trim()}><Send /></button>
+        <button type="submit" className="icon-btn text-good" aria-label="Send" disabled={!text.trim()}><Send /></button>
       </form>
     </section>
   );
@@ -103,7 +102,7 @@ export function ReactionBar({ className = '' }: { className?: string }) {
 }
 function Reaction({ r, hot, onSend }: { r: number; hot: boolean; onSend: (r: number) => void }) {
   return (
-    <button type="button" className={cx('grid h-9 w-9 min-w-0 shrink place-items-center rounded-lg text-[19px] transition hover:-translate-y-0.5 hover:bg-slate active:scale-90', hot && 'bg-gold/20 ring-1 ring-gold/60')} style={hot ? { animation: 'glow 1.2s ease-in-out 3' } : undefined} aria-label={REACTION_NAMES[r]} title={REACTION_NAMES[r]} onClick={() => onSend(r)}>
+    <button type="button" className={cx('grid h-9 w-9 min-w-0 shrink place-items-center rounded-lg text-[19px] transition hover:-translate-y-0.5 hover:bg-lift active:scale-90', hot && 'bg-highlight/20 ring-1 ring-highlight')} style={hot ? { animation: 'glow 1.2s ease-in-out 3' } : undefined} aria-label={REACTION_NAMES[r]} title={REACTION_NAMES[r]} onClick={() => onSend(r)}>
       {REACTION_EMOJI[r]}
     </button>
   );

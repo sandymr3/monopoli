@@ -10,6 +10,7 @@ export type DialogState =
   | { k: 'help' }
   | { k: 'profile' }
   | { k: 'prefs' }
+  | { k: 'look' }
   | { k: 'credits' }
   | { k: 'proofs' }
   | { k: 'rules' }

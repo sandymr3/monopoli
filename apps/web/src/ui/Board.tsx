@@ -56,7 +56,7 @@ const Cell = memo(function Cell({ i, name, price, owner, houses, mortgaged, lit,
     return <button type="button" className="cell corner" style={place} data-space={i} data-lit={lit} aria-label={label} onClick={open}><Corner i={i} /></button>;
   return (
     <button type="button" className="cell" style={place} data-space={i} data-side={sideOf(i)} data-lit={lit} data-mortgaged={mortgaged} aria-label={label} onClick={open}>
-      {s.price > 0 && <span className="band" style={{ background: inkOf(i), backgroundImage: 'linear-gradient(180deg,#ffffff2b,transparent)' }} />}
+      {s.price > 0 && <span className="band" style={{ background: inkOf(i) }} />}
       <span className="face">
         <span className="words"><span className="label">{name}</span><Landmark i={i} className="art" {...(s.group && { tint: inkOf(i) })} /><span className="price num">{price}</span></span>
       </span>
@@ -73,19 +73,19 @@ const Cell = memo(function Cell({ i, name, price, owner, houses, mortgaged, lit,
 });
 
 function Corner({ i }: { i: number }) {
-  if (i === 0) return <><span style={{ fontSize: '3.8cqw', fontWeight: 700, lineHeight: 0.9, color: '#0d7a56', marginTop: '-3.4cqw' }}>GO</span><ArrowLeft style={{ width: '5cqw', height: '2.4cqw', color: '#c23a30' }} strokeWidth={2.6} /></>;
+  if (i === 0) return <><span style={{ fontSize: '3.8cqw', fontWeight: 700, lineHeight: 0.9, color: 'var(--good)', marginTop: '-3.4cqw' }}>GO</span><ArrowLeft style={{ width: '5cqw', height: '2.4cqw', color: 'var(--bad)' }} strokeWidth={2.6} /></>;
   if (i === 10)
     return (
       <>
-        <span className="absolute grid place-items-center" style={{ top: 0, right: 0, width: '70%', height: '70%', background: '#dd8427', borderLeft: '1px solid #10182755', borderBottom: '1px solid #10182755' }}>
-          <Lock style={{ width: '3.4cqw', height: '3.4cqw', color: '#3b1d05' }} />
+        <span className="absolute grid place-items-center" style={{ top: 0, right: 0, width: '70%', height: '70%', background: 'var(--g-orange)', borderLeft: '1px solid var(--keyline)', borderBottom: '1px solid var(--keyline)' }}>
+          <Lock style={{ width: '3.4cqw', height: '3.4cqw', color: 'var(--pip)' }} />
         </span>
         <span className="absolute label" style={{ bottom: '0.9cqw', right: '1cqw' }}>Just visiting</span>
-        <span className="absolute label" style={{ top: '0.6cqw', right: '3.1cqw', color: '#3b1d05' }}>Jail</span>
+        <span className="absolute label" style={{ top: '0.6cqw', right: '3.1cqw', color: 'var(--pip)' }}>Jail</span>
       </>
     );
-  if (i === 20) return <><span className="label">Free</span><ParkingCircle style={{ width: '4.6cqw', height: '4.6cqw', color: '#c23a30' }} strokeWidth={1.7} /><span className="label">Parking</span></>;
-  return <><span className="label">Go to</span><Siren style={{ width: '4.4cqw', height: '4.4cqw', color: '#29428f' }} strokeWidth={1.7} /><span className="label">Jail</span></>;
+  if (i === 20) return <><span className="label">Free</span><ParkingCircle style={{ width: '4.6cqw', height: '4.6cqw', color: 'var(--bad)' }} strokeWidth={1.7} /><span className="label">Parking</span></>;
+  return <><span className="label">Go to</span><Siren style={{ width: '4.4cqw', height: '4.4cqw', color: 'var(--focus)' }} strokeWidth={1.7} /><span className="label">Jail</span></>;
 }
 
 export function Board({ s, children }: { s: GameState; children?: ReactNode }) {
@@ -173,7 +173,7 @@ export function ZoomBoard({ children }: { children: ReactNode }) {
       >
         <div style={{ width: `${zoom * 100}%`, padding: 5 }}>{children}</div>
       </div>
-      <button type="button" style={zoom > 1.05 ? { right: 8, bottom: 8 } : { right: '14%', bottom: '14%' }} className="absolute z-10 grid size-10 place-items-center rounded-full border border-gold/50 bg-navy/90 text-paper" aria-label={zoom > 1.05 ? 'Show the whole board' : 'Zoom in on the board'} onClick={() => setZoom(zoom > 1.05 ? 1 : 2.2)}>{zoom > 1.05 ? <ZoomOut className="size-5" /> : <ZoomIn className="size-5" />}</button>
+      <button type="button" style={zoom > 1.05 ? { right: 8, bottom: 8 } : { right: '14%', bottom: '14%' }} className="absolute z-10 grid size-10 place-items-center rounded-full border border-edge bg-raised text-ink shadow-panel" aria-label={zoom > 1.05 ? 'Show the whole board' : 'Zoom in on the board'} onClick={() => setZoom(zoom > 1.05 ? 1 : 2.2)}>{zoom > 1.05 ? <ZoomOut className="size-5" /> : <ZoomIn className="size-5" />}</button>
     </div>
   );
 }

@@ -35,26 +35,26 @@ export function SummaryDialog({ s }: { s: GameState }) {
       footer={
         <>
           <button type="button" className="btn btn-quiet mr-auto" onClick={() => leave()}><Home />Start screen</button>
-          {solo ? <button type="button" className="btn btn-main" onClick={again}><RotateCcw />Play again</button> : host ? <button type="button" className="btn btn-main" onClick={() => { closeDialog(); table.toLobby(); }}><UsersRound />Back to the lobby</button> : <p className="text-[13px] text-mist">The host can take everyone back to the lobby for another match.</p>}
+          {solo ? <button type="button" className="btn btn-main" onClick={again}><RotateCcw />Play again</button> : host ? <button type="button" className="btn btn-main" onClick={() => { closeDialog(); table.toLobby(); }}><UsersRound />Back to the lobby</button> : <p className="text-[13px] text-faint">The host can take everyone back to the lobby for another match.</p>}
         </>
       }>
       <Confetti />
       <div className="px-5 pb-5">
-        <div className="skin-paper relative flex items-center gap-4 overflow-hidden rounded-xl px-5 py-4">
+        <div className="flex items-center gap-4 rounded-xl border border-highlight bg-highlight/12 px-5 py-4">
           <span className="relative"><Avatar n={w.avatar} size="4.5rem" /><Token token={w.token} size="2rem" className="absolute -right-2 -bottom-2" /></span>
-          <div className="min-w-0 pl-1"><p className="flex items-center gap-1.5 text-[13px] font-medium text-[#7b5e0e]"><Trophy className="size-4" />Winner</p><p className="truncate font-display text-3xl leading-tight font-semibold" data-testid="winner">{w.name}{w.id === seat && ', you won!'}</p><p className="text-[#46536a]">{OVER_TEXT[s.over!.why]}, worth {m(worth(s, w.id).total)}</p></div>
+          <div className="min-w-0 pl-1"><p className="flex items-center gap-1.5 text-[13px] font-semibold text-note"><Trophy className="size-4" />Winner</p><p className="truncate font-display text-3xl leading-tight font-semibold" data-testid="winner">{w.name}{w.id === seat && ', you won!'}</p><p className="text-soft">{OVER_TEXT[s.over!.why]}, worth {m(worth(s, w.id).total)}</p></div>
         </div>
-        <dl className="num mt-4 grid grid-cols-3 gap-3 sm:grid-cols-6">{facts.map(([k, v]) => <div key={k}><dt className="text-[12.5px] text-mist">{k}</dt><dd className="font-display text-lg font-medium">{v}</dd></div>)}</dl>
+        <dl className="num mt-4 grid grid-cols-3 gap-3 sm:grid-cols-6">{facts.map(([k, v]) => <div key={k}><dt className="text-[12.5px] text-faint">{k}</dt><dd className="font-display text-lg font-medium">{v}</dd></div>)}</dl>
         <WorthChart s={s} />
         <div className="mt-5 overflow-x-auto" tabIndex={0} role="region" aria-label="Final standings">
           <table className="num w-full min-w-[42rem] text-[14px]">
-            <thead><tr className="text-right text-[12.5px] text-mist [&_th]:pb-1.5 [&_th]:font-normal"><th className="text-left">Player</th><th>Cash</th><th>Net worth</th><th>Properties</th><th>Rent collected</th><th>Best rent</th><th>Spent</th><th>Turns</th></tr></thead>
+            <thead><tr className="text-right text-[12.5px] text-faint [&_th]:pb-1.5 [&_th]:font-normal"><th className="text-left">Player</th><th>Cash</th><th>Net worth</th><th>Properties</th><th>Rent collected</th><th>Best rent</th><th>Spent</th><th>Turns</th></tr></thead>
             <tbody>
               {standings(s).map((p, k) => {
                 const x = s.players[p]!;
                 return (
-                  <tr key={p} className={cx('border-t border-mist/12 text-right [&_td]:py-2', p === seat && 'bg-emerald/8')}>
-                    <td className="flex items-center gap-2.5 text-left"><span className="w-4 text-mist">{k + 1}</span><Avatar n={x.avatar} size="1.75rem" /><span className="font-medium">{x.name}</span>{x.out && <span className="text-[12.5px] text-mist">{x.out.why === 'forfeit' ? 'left' : 'bankrupt'}</span>}</td>
+                  <tr key={p} className={cx('border-t border-line text-right [&_td]:py-2', p === seat && 'bg-accent/8')}>
+                    <td className="flex items-center gap-2.5 text-left"><span className="w-4 text-faint">{k + 1}</span><Avatar n={x.avatar} size="1.75rem" /><span className="font-medium">{x.name}</span>{x.out && <span className="text-[12.5px] text-faint">{x.out.why === 'forfeit' ? 'left' : 'bankrupt'}</span>}</td>
                     <td>{m(x.cash)}</td><td className="font-medium">{m(x.out ? 0 : worth(s, p).total)}</td><td>{owned(s, p).length}</td><td>{m(x.stats.rentIn)}</td><td>{m(x.stats.bestRent)}</td><td>{m(x.stats.spent)}</td><td>{x.stats.turns}</td>
                   </tr>
                 );
@@ -62,7 +62,7 @@ export function SummaryDialog({ s }: { s: GameState }) {
             </tbody>
           </table>
         </div>
-        {counted && <p className="mt-4 text-[13.5px] text-mist">Added to your record. You are level {levelOf(xp).level}, {levelOf(xp).title}.</p>}
+        {counted && <p className="mt-4 text-[13.5px] text-faint">Added to your record. You are level {levelOf(xp).level}, {levelOf(xp).title}.</p>}
       </div>
     </Dialog>
   );
@@ -99,26 +99,26 @@ function WorthChart({ s }: { s: GameState }) {
   return (
     <section className="mt-5" aria-label="Net worth by round">
       <div className="flex items-center justify-between"><h3 className="text-[15px]">Net worth by round</h3><button type="button" className="btn btn-quiet btn-sm" onClick={() => setAsTable(!asTable)}>{asTable ? 'Show the chart' : 'Show as a table'}</button></div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-fog">{order.map((p) => <li key={p} className="flex items-center gap-1.5"><Token token={s.players[p]!.token} size="1.1rem" />{s.players[p]!.name}</li>)}</ul>
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-soft">{order.map((p) => <li key={p} className="flex items-center gap-1.5"><Token token={s.players[p]!.token} size="1.1rem" />{s.players[p]!.name}</li>)}</ul>
       {asTable ? (
         <div className="mt-2 max-h-60 overflow-auto" tabIndex={0} role="region" aria-label="Net worth by round, table">
-          <table className="num w-full text-right text-[13px]"><thead className="sticky top-0 bg-navy text-mist"><tr><th className="py-1 text-left font-normal">Round</th>{order.map((p) => <th key={p} className="px-2 font-normal">{s.players[p]!.name}</th>)}</tr></thead>
-            <tbody>{rounds.map((r, i) => <tr key={i} className="border-t border-mist/10"><td className="py-1 text-left">{name(i)}</td>{order.map((p) => <td key={p} className="px-2">{money(r[p]!, s.rules)}</td>)}</tr>)}</tbody></table>
+          <table className="num w-full text-right text-[13px]"><thead className="sticky top-0 bg-surface text-faint"><tr><th className="py-1 text-left font-normal">Round</th>{order.map((p) => <th key={p} className="px-2 font-normal">{s.players[p]!.name}</th>)}</tr></thead>
+            <tbody>{rounds.map((r, i) => <tr key={i} className="border-t border-line"><td className="py-1 text-left">{name(i)}</td>{order.map((p) => <td key={p} className="px-2">{money(r[p]!, s.rules)}</td>)}</tr>)}</tbody></table>
         </div>
       ) : (
         <div className="relative mt-2">
           <svg ref={box} viewBox={`0 0 ${W} ${H}`} className="w-full touch-pan-y" role="img" tabIndex={0} aria-label={`Net worth from round 1 to the end. ${order.map((p) => `${s.players[p]!.name} finished with ${money(rounds.at(-1)![p]!, s.rules)}`).join(', ')}.`}
             onPointerMove={(e) => point(e.clientX)} onPointerDown={(e) => point(e.clientX)} onPointerLeave={() => setAt(null)} onBlur={() => setAt(null)}
             onKeyDown={(e) => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); setAt(Math.max(0, Math.min(rounds.length - 1, (at ?? (d > 0 ? -1 : rounds.length)) + d))); } }}>
-            {Array.from({ length: top / step + 1 }, (_, k) => k * step).map((v) => <g key={v}><path d={`M${L} ${y(v)}H${W - 12}`} stroke="#94a3b8" strokeOpacity={v ? 0.14 : 0.4} /><text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize="12" fill="#94a3b8">{v >= 1000 ? `${v / 1000}k` : v}</text></g>)}
-            {rounds.map((_, i) => (i % every === 0 && i < rounds.length - 1 ? <text key={i} x={x(i)} y={H - 5} textAnchor="middle" fontSize="12" fill="#94a3b8">{i + 1}</text> : null))}
+            {Array.from({ length: top / step + 1 }, (_, k) => k * step).map((v) => <g key={v}><path d={`M${L} ${y(v)}H${W - 12}`} stroke={v ? 'var(--line)' : 'var(--edge)'} /><text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize="12" fill="var(--faint)">{v >= 1000 ? `${v / 1000}k` : v}</text></g>)}
+            {rounds.map((_, i) => (i % every === 0 && i < rounds.length - 1 ? <text key={i} x={x(i)} y={H - 5} textAnchor="middle" fontSize="12" fill="var(--faint)">{i + 1}</text> : null))}
             {[...order].reverse().map((p) => <path key={p} d={line(p)} fill="none" stroke={inkOfToken(s.players[p]!.token)} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
-            {at !== null && <><path d={`M${x(at)} 8V${H - B}`} stroke="#cbd5e1" strokeOpacity=".55" />{order.map((p) => rounds[at]![p]! > 0 && <circle key={p} cx={x(at)} cy={y(rounds[at]![p]!)} r="4.5" fill={inkOfToken(s.players[p]!.token)} stroke="#101827" strokeWidth="2" />)}</>}
+            {at !== null && <><path d={`M${x(at)} 8V${H - B}`} stroke="var(--edge)" />{order.map((p) => rounds[at]![p]! > 0 && <circle key={p} cx={x(at)} cy={y(rounds[at]![p]!)} r="4.5" fill={inkOfToken(s.players[p]!.token)} stroke="var(--surface)" strokeWidth="2" />)}</>}
           </svg>
           {at !== null && (
-            <div className="pointer-events-none absolute top-1 z-10 rounded-lg border border-mist/30 bg-slate px-3 py-2 text-[13px] shadow-xl" style={{ left: `${(x(at) / W) * 100}%`, transform: `translateX(${at > rounds.length / 2 ? 'calc(-100% - 12px)' : '12px'})` }}>
-              <p className="mb-1 text-mist">{name(at)}</p>
-              {[...order].sort((a, b) => rounds[at]![b]! - rounds[at]![a]!).map((p) => <p key={p} className="num flex items-center gap-2"><span className="h-0.5 w-3" style={{ background: inkOfToken(s.players[p]!.token) }} /><b className="font-semibold">{money(rounds[at]![p]!, s.rules)}</b><span className="text-fog">{s.players[p]!.name}</span></p>)}
+            <div className="pointer-events-none absolute top-1 z-10 rounded-lg border border-line bg-raised px-3 py-2 text-[13px] shadow-xl" style={{ left: `${(x(at) / W) * 100}%`, transform: `translateX(${at > rounds.length / 2 ? 'calc(-100% - 12px)' : '12px'})` }}>
+              <p className="mb-1 text-faint">{name(at)}</p>
+              {[...order].sort((a, b) => rounds[at]![b]! - rounds[at]![a]!).map((p) => <p key={p} className="num flex items-center gap-2"><span className="h-0.5 w-3" style={{ background: inkOfToken(s.players[p]!.token) }} /><b className="font-semibold">{money(rounds[at]![p]!, s.rules)}</b><span className="text-soft">{s.players[p]!.name}</span></p>)}
             </div>
           )}
         </div>
@@ -129,6 +129,6 @@ function WorthChart({ s }: { s: GameState }) {
 }
 
 function Confetti() {
-  const [bits] = useState(() => (reducedMotion() ? [] : Array.from({ length: 46 }, (_, k) => ({ x: Math.random() * 100, d: Math.random() * 1.6, t: 2.6 + Math.random() * 2, c: ['#d4af37', '#10b981', '#f8f7f2', '#ecd183'][k % 4], r: 400 + Math.random() * 900, w: 5 + Math.random() * 6 }))));
-  return <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden" aria-hidden>{bits.map((b, k) => <span key={k} className="absolute top-0 rounded-[1px]" style={{ left: `${b.x}%`, width: b.w, height: b.w * 1.7, background: b.c, '--turn': `${b.r}deg`, animation: `confetti ${b.t}s ${b.d}s cubic-bezier(.3,.2,.7,1) both` } as React.CSSProperties} />)}</div>;
+  const [bits] = useState(() => (reducedMotion() ? [] : Array.from({ length: 46 }, (_, k) => ({ x: Math.random() * 100, d: Math.random() * 1.6, t: 2.6 + Math.random() * 2, c: ['orange', 'sky', 'yellow', 'green'][k % 4], r: 400 + Math.random() * 900, w: 5 + Math.random() * 6 }))));
+  return <div className="pointer-events-none fixed inset-0 z-10 overflow-hidden" aria-hidden>{bits.map((b, k) => <span key={k} className="absolute top-0 rounded-[1px]" style={{ left: `${b.x}%`, width: b.w, height: b.w * 1.7, background: `var(--g-${b.c})`, '--turn': `${b.r}deg`, animation: `confetti ${b.t}s ${b.d}s cubic-bezier(.3,.2,.7,1) both` } as React.CSSProperties} />)}</div>;
 }

@@ -1,4 +1,4 @@
-import { Activity, ArrowLeftRight, BookOpen, Building2, ChevronDown, Eye, LogOut, MessageCircle, MoreHorizontal, ScrollText, Settings2, ShieldCheck, Sparkles, Timer, UsersRound, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import { Activity, ArrowLeftRight, BookOpen, Building2, ChevronDown, Eye, LogOut, MessageCircle, MoreHorizontal, Palette, ScrollText, Settings2, ShieldCheck, Sparkles, Timer, UsersRound, Volume2, VolumeX, WifiOff } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { DECK_NAMES, prompt, type GameState } from '@meridian/game';
 import { formatRoomCode } from '@meridian/net';
@@ -78,11 +78,11 @@ function Centre({ s, stage }: { s: GameState; stage?: boolean }) {
   return (
     <>
       <Globe className="globe" />
-      <span className="deck" style={{ background: 'linear-gradient(135deg,#d47a2a,#b3561a)', top: '4.5%', left: '4%', rotate: '-7deg' }} aria-hidden><span><Landmark i={7} />{DECK_NAMES.chance}</span></span>
-      <span className="deck" style={{ background: 'linear-gradient(135deg,#33659f,#1d4372)', top: '4.5%', right: '4.8%', rotate: '6deg' }} aria-hidden><span><Landmark i={2} />{DECK_NAMES.fund}</span></span>
+      <span className="deck" style={{ '--tone': 'var(--chance)', top: '4.5%', left: '4%', rotate: '-7deg' } as React.CSSProperties} aria-hidden><span><Landmark i={7} />{DECK_NAMES.chance}</span></span>
+      <span className="deck" style={{ '--tone': 'var(--chest)', top: '4.5%', right: '4.8%', rotate: '6deg' } as React.CSSProperties} aria-hidden><span><Landmark i={2} />{DECK_NAMES.fund}</span></span>
       <span className="absolute left-1/2 -translate-x-1/2" style={{ top: stage ? '9%' : '30%' }} data-purse="bank"><span className="wordmark uppercase" aria-hidden>{TITLE}</span></span>
       <div className="absolute left-1/2 -translate-x-1/2" style={{ top: stage ? '32.5%' : '50%' }}><Dice /></div>
-      {s.rules.parkingReward && <p className="num absolute left-1/2 -translate-x-1/2 rounded-full border border-[#b08a1c] bg-[#fffaf0] font-display font-semibold text-[#5c4707]" style={{ top: '7%', fontSize: '1.5cqw', padding: '.5cqw 1.4cqw' }} title="Free Parking jackpot">Jackpot {money(s.pot, s.rules)}</p>}
+      {s.rules.parkingReward && <p className="num absolute left-1/2 -translate-x-1/2 rounded-full border border-highlight bg-raised font-display font-semibold text-ink" style={{ top: '7%', fontSize: '1.5cqw', padding: '.5cqw 1.4cqw' }} title="Free Parking jackpot">Jackpot {money(s.pot, s.rules)}</p>}
       {stage && <div className="absolute inset-x-0 bottom-[3%] mx-auto w-[min(94%,29rem)]"><Stage /></div>}
       <Centrepiece />
     </>
@@ -103,10 +103,11 @@ function HostNotice() {
   useGame((g) => g.pulse);
   const quiet = useGame((g) => g.table?.hostQuiet ?? false);
   if (!quiet) return null;
-  return <p className="flex items-center justify-center gap-2 bg-gold/15 px-3 py-1.5 text-[13px] text-goldlit" role="status"><WifiOff className="size-4" />The host has gone quiet. Another player will take over in a moment.</p>;
+  return <p className="flex items-center justify-center gap-2 bg-highlight/15 px-3 py-1.5 text-[13px] text-note" role="status"><WifiOff className="size-4" />The host has gone quiet. Another player will take over in a moment.</p>;
 }
 
 const MENU: { d: DialogState; name: string; icon: ReactNode }[] = [
+  { d: { k: 'look' }, name: 'Theme', icon: <Palette /> },
   { d: { k: 'rules' }, name: 'Rules of this match', icon: <ScrollText /> },
   { d: { k: 'proofs' }, name: 'Check the dice', icon: <ShieldCheck /> },
   { d: { k: 'help' }, name: 'How to play', icon: <BookOpen /> },
@@ -117,7 +118,7 @@ function Clock({ s }: { s: GameState }) {
   const table = useGame((g) => g.table);
   const now = s.over ? s.now : (table?.now() ?? 0);
   const cap = s.rules.maxMinutes * 60_000;
-  return <span className="num inline-flex items-center gap-1.5 text-[13px] text-fog" title={cap ? 'Time left' : 'Time played'}><Timer className="size-4 text-mist" />{clockTime(cap ? cap - now : now)}</span>;
+  return <span className="num inline-flex items-center gap-1.5 text-[13px] text-soft" title={cap ? 'Time left' : 'Time played'}><Timer className="size-4 text-faint" />{clockTime(cap ? cap - now : now)}</span>;
 }
 function TopBar({ s, compact }: { s: GameState; compact: boolean }) {
   const code = useGame((g) => g.code);
@@ -127,12 +128,12 @@ function TopBar({ s, compact }: { s: GameState; compact: boolean }) {
   const [more, setMore] = useState(false);
   return (
     <header className="flex h-12 flex-none items-center gap-3 px-3">
-      <Mark className="text-gold" size="1.6rem" />
+      <Mark className="text-accent" size="1.6rem" />
       <h1 className="font-display text-[17px] font-semibold max-[1000px]:sr-only">{TITLE}</h1>
-      {!solo && <span className="num font-display text-[14px] tracking-wide text-fog" title="Room code">{formatRoomCode(code)}</span>}
-      <span className="text-[13px] text-fog">Round {Math.max(1, s.round)}{s.rules.maxTurns > 0 && ` of ${s.rules.maxTurns}`}</span>
+      {!solo && <span className="num font-display text-[14px] tracking-wide text-soft" title="Room code">{formatRoomCode(code)}</span>}
+      <span className="text-[13px] text-soft">Round {Math.max(1, s.round)}{s.rules.maxTurns > 0 && ` of ${s.rules.maxTurns}`}</span>
       <Clock s={s} />
-      {s.event && <span className="chip bg-gold/18 text-goldlit" title={EVENT_TEXT[s.event.kind].text}><Sparkles />{EVENT_TEXT[s.event.kind].title}</span>}
+      {s.event && <span className="chip bg-highlight/18 text-note" title={EVENT_TEXT[s.event.kind].text}><Sparkles />{EVENT_TEXT[s.event.kind].title}</span>}
       {seat === null && <span className="chip"><Eye />Watching</span>}
       <div className="ml-auto flex items-center">
         {!compact && MENU.map((m) => <button key={m.name} type="button" className="icon-btn" aria-label={m.name} title={m.name} onClick={() => openDialog(m.d)}>{m.icon}</button>)}
@@ -157,15 +158,15 @@ function BottomBar({ s }: { s: GameState }) {
   const suggest = useGame((g) => g.suggest);
   const p = s.players[s.turn.p]!;
   return (
-    <footer className="hairline relative flex h-14 flex-none items-center gap-3 border-t bg-abyss/80 px-3">
+    <footer className="hairline relative flex h-14 flex-none items-center gap-3 border-t bg-page px-3">
       <button type="button" className="btn btn-line min-w-0 max-w-[17.5rem] flex-1 !justify-start" aria-expanded={chat} onClick={() => setChat(!chat)} data-testid="chat-toggle">
         {chat ? <ChevronDown /> : <MessageCircle />}
-        <span className="min-w-0 truncate">{chat ? 'Close chat' : last ? <><span className="text-mist">{last.name}: </span>{last.text}</> : 'Chat'}</span>
-        {unread > 0 && <span className="ml-auto rounded-full bg-emerald px-2 py-0.5 text-[12px] font-semibold text-abyss">{unread}<span className="sr-only"> unread</span></span>}
+        <span className="min-w-0 truncate">{chat ? 'Close chat' : last ? <><span className="text-faint">{last.name}: </span>{last.text}</> : 'Chat'}</span>
+        {unread > 0 && <span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-[12px] font-semibold text-on-accent">{unread}<span className="sr-only"> unread</span></span>}
       </button>
-      {chat && <ChatPanel className="absolute bottom-[calc(100%+8px)] left-3 z-30 h-[min(30rem,70dvh)] w-88 rounded-2xl border border-mist/30 bg-navy shadow-2xl shadow-black/70" />}
+      {chat && <ChatPanel className="absolute bottom-[calc(100%+8px)] left-3 z-30 h-[min(30rem,70dvh)] w-88 rounded-2xl border border-line bg-surface shadow-float" />}
       <ReactionBar className="mx-auto" />
-      <p className="w-[20rem] truncate text-right text-[14px] text-fog max-[1100px]:w-auto max-[1100px]:max-w-52" role="status">{suggest ? suggest.text : s.over ? 'Match over' : s.begun ? <><b className="font-semibold text-paper">{p.name}</b> is playing</> : ''}</p>
+      <p className="w-[20rem] truncate text-right text-[14px] text-soft max-[1100px]:w-auto max-[1100px]:max-w-52" role="status">{suggest ? suggest.text : s.over ? 'Match over' : s.begun ? <><b className="font-semibold text-ink">{p.name}</b> is playing</> : ''}</p>
     </footer>
   );
 }
@@ -183,10 +184,10 @@ function MobileNav({ s, seat }: { s: GameState; seat: number | null }) {
   ] as { id: NonNullable<typeof sheet>; name: string; icon: ReactNode; n?: number }[];
   return (
     <>
-      <nav className="hairline flex flex-none border-t bg-abyss pb-[env(safe-area-inset-bottom)]" aria-label="Panels">
+      <nav className="hairline flex flex-none border-t bg-page pb-[env(safe-area-inset-bottom)]" aria-label="Panels">
         {items.map((x) => (
-          <button key={x.id} type="button" className="relative flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11.5px] text-fog [&_svg]:size-5" onClick={() => useUi.setState({ sheet: x.id })}>
-            {x.icon}{x.name}{!!x.n && <span className="absolute top-1.5 left-1/2 ml-2 rounded-full bg-emerald px-1.5 text-[10.5px] font-semibold text-abyss">{x.n}</span>}
+          <button key={x.id} type="button" className="relative flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11.5px] text-soft [&_svg]:size-5" onClick={() => useUi.setState({ sheet: x.id })}>
+            {x.icon}{x.name}{!!x.n && <span className="absolute top-1.5 left-1/2 ml-2 rounded-full bg-accent px-1.5 text-[10.5px] font-semibold text-on-accent">{x.n}</span>}
           </button>
         ))}
       </nav>

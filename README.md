@@ -15,6 +15,9 @@ house rules. Bots fill empty seats, or play you offline.
 
 **Quick play** starts at once against bots and works offline.
 
+**Theme** sets how the game looks on your own device: Daylight, Dusk, Sand or High contrast, or
+whichever of the first two your device asks for. Street colours come in a colour-blind friendly set too.
+
 - **Dropped out?** Open the link again: your seat, cash and properties are kept.
 - **The host left?** The next player takes over in about ten seconds and the match goes on.
 - **Everyone left?** Each device keeps the match for seven days. Open the room again to continue.
@@ -95,6 +98,7 @@ player in the room. If some of your players can't reach anyone, add a TURN relay
 
 ## Credits
 
-Sounds by [Kenney](https://kenney.nl) (CC0), icons by [Lucide](https://lucide.dev) (ISC), type by
-Outfit and Inter (OFL). All other art was drawn for this game. Meridian is an original game and isn't
-affiliated with or endorsed by the maker of any other.
+Sounds by [Kenney](https://kenney.nl) (CC0), icons by [Lucide](https://lucide.dev) (ISC). Type:
+Atkinson Hyperlegible Next, Bricolage Grotesque and Sofia Sans Condensed (all OFL). All other art was
+drawn for this game. Meridian is an original game and isn't affiliated with or endorsed by the maker of
+any other.

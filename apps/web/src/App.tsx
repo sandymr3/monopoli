@@ -5,6 +5,7 @@ import { useGame } from './store/game.ts';
 import { leave } from './store/session.ts';
 import { useUi, type DialogState } from './store/ui.ts';
 import { Landing } from './ui/Landing.tsx';
+import { LookDialog } from './ui/LookDialog.tsx';
 import { CreditsDialog, HelpDialog, LeaveDialog, PrefsDialog, ProfileDialog, ProofsDialog, RulesDialog } from './ui/MoreDialogs.tsx';
 import { Reactions, Toasts } from './ui/Overlays.tsx';
 import { OfferDialog, PortfolioDialog, SpaceDialog, TradeDialog } from './ui/PropertyDialogs.tsx';
@@ -40,9 +41,9 @@ function Connecting() {
   return (
     <main className="table-top grid min-h-dvh place-items-center overflow-hidden px-5 text-center">
       <div>
-        <Globe className="mx-auto size-64 text-gold [animation:drift_60s_linear_infinite]" />
+        <Globe className="mx-auto size-64 text-accent [animation:drift_60s_linear_infinite]" />
         <h1 className="mt-6 text-2xl">{code ? `Joining ${formatRoomCode(code)}` : 'Setting the table'}</h1>
-        <p className="mx-auto mt-2 max-w-sm text-fog" role="status">{blocked ? 'Someone in the room was found, but your network or theirs blocks a direct connection. Trying to reach you through another player.' : code ? 'Looking for the other players. This usually takes a few seconds.' : 'Connecting to the matchmaking relays.'}</p>
+        <p className="mx-auto mt-2 max-w-sm text-soft" role="status">{blocked ? 'Someone in the room was found, but your network or theirs blocks a direct connection. Trying to reach you through another player.' : code ? 'Looking for the other players. This usually takes a few seconds.' : 'Connecting to the matchmaking relays.'}</p>
         <button type="button" className="btn btn-line mt-6" onClick={() => leave()}>Cancel</button>
       </div>
     </main>
@@ -59,6 +60,7 @@ function One({ d }: { d: DialogState }) {
     case 'help': return <HelpDialog />;
     case 'profile': return <ProfileDialog />;
     case 'prefs': return <PrefsDialog />;
+    case 'look': return <LookDialog />;
     case 'credits': return <CreditsDialog />;
     case 'leave': return <LeaveDialog />;
   }
