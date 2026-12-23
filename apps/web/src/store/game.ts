@@ -14,6 +14,7 @@ export type Banner =
   | { k: 'event'; event: EventKind }
   | { k: 'set'; p: number; group: Group }
   | { k: 'jail'; p: number; why: 'space' | 'card' | 'doubles' }
+  | { k: 'pardon'; p: number; to: number; space: number; amount: number }
   | { k: 'out'; p: number; by: number | null; why: 'bankrupt' | 'forfeit' }
   | { k: 'turn' };
 

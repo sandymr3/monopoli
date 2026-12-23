@@ -5,11 +5,13 @@ import type { Side } from '@meridian/game';
 export type DialogState =
   | { k: 'space'; space: number }
   | { k: 'portfolio'; p: number }
+  | { k: 'build' }
   | { k: 'trade'; to?: number; want?: number[]; give?: number[]; counter?: { id: number; give: Side; want: Side } }
   | { k: 'offer'; id: number }
   | { k: 'help' }
   | { k: 'profile' }
   | { k: 'prefs' }
+  | { k: 'look' }
   | { k: 'credits' }
   | { k: 'proofs' }
   | { k: 'rules' }
@@ -18,8 +20,8 @@ export type DialogState =
 interface Ui {
   dialogs: DialogState[];
   /** The side panel's tab on wide screens, and the open sheet on small ones. */
-  tab: 'activity' | 'assets' | 'trades';
-  sheet: 'players' | 'activity' | 'assets' | 'trades' | 'chat' | null;
+  tab: 'activity' | 'trades';
+  sheet: 'players' | 'activity' | 'trades' | 'chat' | null;
 }
 export const useUi = create<Ui>()(() => ({ dialogs: [], tab: 'activity', sheet: null }));
 /** Opens over whatever is there; closing it goes back. */

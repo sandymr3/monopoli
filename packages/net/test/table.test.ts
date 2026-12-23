@@ -67,7 +67,7 @@ function room(n: number, rules: Partial<Rules> = {}, opts: { conditions?: typeof
       const seq = lead.seq;
       if (me) {
         until(() => me.table.seq >= seq);
-        me.table.act(choose?.(me.table) ?? ({ roll: { t: 'roll' }, buy: { t: s.players[p]!.cash > 500 ? 'buy' : 'decline' }, end: { t: 'end' }, debt: { t: 'bankrupt' }, auction: { t: 'pass' } } as Record<string, Action>)[q.k]!);
+        me.table.act(choose?.(me.table) ?? ({ roll: { t: 'roll' }, buy: { t: s.players[p]!.cash > 500 ? 'buy' : 'decline' }, end: { t: 'end' }, rent: { t: 'payRent' }, debt: { t: 'bankrupt' }, auction: { t: 'pass' } } as Record<string, Action>)[q.k]!);
       }
       until(() => lead.seq > seq);
     }
@@ -182,6 +182,28 @@ describe('playing', () => {
     r.run(2000);
     expect(r.T(0).seq).toBe(seq + 1);
     r.agree();
+  });
+  it('asks the visitor, and nobody else, whether to use a Rent Pardon', () => {
+    const deck = [{ text: 'Rent Pardon', fx: { k: 'pardon' as const } }];
+    const r = room(3, { pardonCards: true, customCards: true, chanceDeck: deck, fundDeck: deck });
+    r.start();
+    r.until(() => {
+      if (prompt(r.T(0).state!).k === 'rent') return true;
+      r.play(1);
+      return false;
+    });
+    const { rent, players } = r.T(0).state!;
+    const visitor = r.T(rent!.from);
+    r.T(rent!.to).act({ t: 'pardon' });
+    r.run(500);
+    expect(r.T(0).state!.rent).toEqual(rent);
+    r.until(() => visitor.state!.rent !== null);
+    visitor.act({ t: 'pardon' });
+    visitor.act({ t: 'payRent' }); // too late: the moment has passed
+    r.until(() => r.T(0).state!.rent === null);
+    r.agree();
+    expect(r.T(rent!.to).state!.players.map((p) => p.cash)).toEqual(players.map((p) => p.cash));
+    expect(r.T(rent!.to).state!.players[rent!.from]!.pardons).toHaveLength(players[rent!.from]!.pardons.length - 1);
   });
   it('rolls without someone who doesn\u2019t answer, and says so', () => {
     const r = room(3, {}, {
@@ -332,7 +354,7 @@ describe('dropping out and coming back', () => {
     r.run(500);
     const mine = r.T(1).state!.own.findIndex((o) => o?.owner === 1);
     r.until(() => prompt(r.T(1).state!).k !== 'auction');
-    r.T(1).act({ t: 'offer', to: 2, give: { cash: 0, spaces: [mine], cards: 0 }, want: { cash: 5, spaces: [], cards: 0 } });
+    r.T(1).act({ t: 'offer', to: 2, give: { cash: 0, spaces: [mine], cards: 0, pardons: 0 }, want: { cash: 5, spaces: [], cards: 0, pardons: 0 } });
     r.until(() => r.T(2).state!.trades.length === 1);
     r.T(0).leave();
     r.until(() => r.T(1).role === 'host');

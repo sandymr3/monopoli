@@ -1,0 +1,321 @@
+/*
+ * The board: a sheet of paper with the spaces printed round its edge. Everything is sized from the
+ * board's own width (cqw), but a name is never too small to read: a board under 560px, on a phone, has
+ * no room for names. It shows the colours, owners and pieces larger instead, and its middle names the
+ * space that matters now. Zooming in brings the names back.
+ */
+@layer components {
+  .board-wrap { container: board / inline-size; position: relative; width: 100%; aspect-ratio: 1; }
+  .board, .sample-board {
+    --rule: color-mix(in oklab, var(--keyline), var(--board) 45%);
+    --band: 2.65cqw;
+    --badge: 2.35cqw;
+  }
+  .board {
+    position: absolute; inset: 0; padding: 0.9cqw; display: grid; gap: 1px; grid-template: 1.45fr repeat(9, 1fr) 1.45fr / 1.45fr repeat(9, 1fr) 1.45fr;
+    border-radius: 1.3cqw; background: var(--board); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule), var(--shadow-float);
+  }
+  /* Shows through the gaps as the printed lines. */
+  .board::before { content: ''; position: absolute; inset: calc(0.9cqw - 1px); background: var(--rule); }
+
+  /* The sky behind a photo: paper with a breath of the street's colour. The name is written on it. */
+  .cell, .place, .thumb { --sky: color-mix(in oklab, var(--board), var(--tone, var(--g-sky)) var(--sky-share)); }
+  .cell { position: relative; display: flex; min-width: 0; min-height: 0; overflow: hidden; padding: 0; background: var(--board); font-family: var(--font-board); text-align: center; }
+  .cell:hover { background: var(--raised); }
+  .cell:focus-visible { outline-offset: -3px; border-radius: 0; z-index: 3; }
+  /* Whose turn it is, and where a piece will stop: a frame, over the photo. */
+  .cell[data-lit='active'] { background: color-mix(in oklab, var(--board), var(--highlight) 8%); }
+  .cell:is([data-lit='active'], [data-lit='dest'], [data-lit='land'])::after { content: ''; position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+  .cell[data-lit='active']::after { box-shadow: inset 0 0 0 max(2px, 0.36cqw) var(--highlight); }
+  .cell[data-lit='dest']::after { box-shadow: inset 0 0 0 max(2px, 0.36cqw) var(--accent); }
+  .cell[data-lit='land']::after { animation: land 0.9s ease-out both; }
+
+  /* The name comes first and largest; then, at the foot, what it costs. */
+  .cell .face { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 0.5cqw 0.1cqw; }
+  .cell .name { max-width: 100%; font-weight: 650; font-size: max(11px, 1.7cqw); line-height: 1.02; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+  .cell .price { font-weight: 500; font-size: max(11px, 1.6cqw); line-height: 1; color: var(--soft); white-space: nowrap; }
+  .cell .foot { min-height: 0; display: flex; align-items: center; gap: 0.5cqw; }
+  /* Gives way when a name needs a third line. */
+  .cell .icon { width: 3.3cqw; height: 3.3cqw; min-height: 0; flex: 0 1 auto; color: var(--soft); }
+  .cell[data-side='b'] .foot, .cell[data-side='t'] .foot { flex-direction: column; gap: 0.6cqw; }
+  .cell:is([data-kind='chance'], [data-kind='fund']) .icon { width: 4.2cqw; height: 4.2cqw; }
+  /* In the side columns the print keeps to the outer edge, which leaves the inner corner to the pieces. */
+  .cell[data-side='l'] .face { align-items: flex-start; text-align: left; padding: 0.35cqw 0.2cqw 0.5cqw 0.55cqw; }
+  .cell[data-side='r'] .face { align-items: flex-end; text-align: right; padding: 0.35cqw 0.55cqw 0.5cqw 0.2cqw; }
+  .cell[data-side='l'] .foot { flex-direction: row-reverse; }
+  .cell:is([data-side='l'], [data-side='r']):is([data-kind='chance'], [data-kind='fund']) .icon { width: 3.6cqw; height: 3.6cqw; }
+  .cell:is([data-kind='chance'], [data-kind='fund']):is([data-side='b'], [data-side='t']) .foot { margin-block: auto; }
+
+  /*
+   * The famous sight of a place. All of them stand under the same sky, which takes on the colour of the
+   * street; the name is written on it. The price has its own piece of paper at the foot.
+   */
+  .cell .view {
+    --photo-size: auto 100%;
+    --paper: linear-gradient(to top, var(--board) 1.7cqw, transparent 3.4cqw);
+    position: absolute; inset: 0;
+    background: var(--paper), var(--photo) 50% 100% / var(--photo-size) no-repeat, linear-gradient(var(--sky), color-mix(in oklab, var(--sky), var(--board) 45%));
+  }
+  .cell[data-side='l'] .view { --paper: radial-gradient(6cqw 3.4cqw at 0 100%, var(--board) 40%, transparent); }
+  .cell[data-side='r'] .view { --paper: radial-gradient(6cqw 3.4cqw at 100% 100%, var(--board) 40%, transparent); }
+  /* As on a map, the words have a halo, so they are easy to read over whatever is behind them. */
+  .cell .view ~ .face :is(.name, .price) { paint-order: stroke fill; -webkit-text-stroke: 0.26em var(--sky); }
+  .cell .view ~ .face .price { -webkit-text-stroke-color: var(--board); }
+  .cell[data-kind='street'][data-side='b'] .view { top: var(--band); }
+  .cell[data-kind='street'][data-side='t'] .view { bottom: var(--band); }
+  .cell[data-kind='street'][data-side='l'] .view { right: var(--band); }
+  .cell[data-kind='street'][data-side='r'] .view { left: var(--band); }
+  /* Stations have no band, so they are taller. */
+  .cell[data-kind='station']:is([data-side='b'], [data-side='t']) .view { --photo-size: auto 60%; }
+  .cell[data-kind='station']:is([data-side='b'], [data-side='t']) .view[data-flying='true'] { --photo-size: 125% auto; background-position: 0 0, 50% 62%, 0 0; }
+  .cell[data-mortgaged='true'] { --sky: var(--board); }
+  .cell[data-mortgaged='true'] .view { filter: grayscale(1); opacity: 0.45; }
+
+  /* The colour of a street, on the edge towards the middle, with a line round it because two of the colours are pale. */
+  .cell .band { position: absolute; background: var(--tone); box-shadow: inset 0 0 0 1px var(--keyline); forced-color-adjust: none; }
+  .cell[data-side='b'] .band { inset: 0 0 auto; height: var(--band); }
+  .cell[data-side='t'] .band { inset: auto 0 0; height: var(--band); }
+  .cell[data-side='l'] .band { inset: 0 0 0 auto; width: var(--band); }
+  .cell[data-side='r'] .band { inset: 0 auto 0 0; width: var(--band); }
+  .cell[data-kind='street'][data-side='b'] .face { padding-top: calc(var(--band) + 0.4cqw); }
+  .cell[data-kind='street'][data-side='t'] .face { padding-bottom: calc(var(--band) + 0.5cqw); }
+  .cell[data-kind='street'][data-side='l'] .face { padding-right: calc(var(--band) + 0.1cqw); }
+  .cell[data-kind='street'][data-side='r'] .face { padding-left: calc(var(--band) + 0.1cqw); }
+
+  /* On the band: the houses from one end, the owner's counter at the other. */
+  .cell .houses { position: absolute; z-index: 2; display: flex; align-items: center; }
+  .cell[data-side='b'] .houses { inset: 0 auto auto 0.25cqw; height: var(--band); }
+  .cell[data-side='t'] .houses { inset: auto auto 0 0.25cqw; height: var(--band); }
+  .cell[data-side='l'] .houses { inset: 0.3cqw 0 auto auto; width: var(--band); flex-direction: column; }
+  .cell[data-side='r'] .houses { inset: 0.3cqw auto auto 0; width: var(--band); flex-direction: column; }
+  .houses svg { flex: none; width: 1.8cqw; height: 1.8cqw; animation: drop 0.35s cubic-bezier(0.2, 1.6, 0.5, 1) both; }
+  .houses svg.hotel { width: 3.2cqw; height: 2.4cqw; }
+  /* A hotel is wider than the band of a side column: it leans out over the photo, below the first line of the name. */
+  .cell[data-side='l'] .hotel { align-self: flex-end; margin-top: 2.1cqw; }
+  .cell[data-side='r'] .hotel { align-self: flex-start; margin-top: 2.1cqw; }
+  /* Four of them stand close together, one before the other. */
+  .cell:is([data-side='b'], [data-side='t']) .houses[data-close='true'] svg + svg { margin-left: -0.62cqw; }
+  .cell:is([data-side='l'], [data-side='r']) .houses[data-close='true'] svg + svg { margin-top: -0.62cqw; }
+  .houses .plot { animation: plot 1.8s ease-in-out infinite; }
+  .cell .badge { --gap: calc((var(--band) - var(--badge)) / 2); position: absolute; z-index: 3; }
+  .cell[data-side='b'] .badge { top: var(--gap); right: 0.15cqw; }
+  .cell[data-side='t'] .badge { bottom: var(--gap); right: 0.15cqw; }
+  .cell[data-side='l'] .badge { right: var(--gap); bottom: 0.15cqw; }
+  .cell[data-side='r'] .badge { left: var(--gap); bottom: 0.15cqw; }
+  /* Without a band: beside the price, or above it if that is a long word. */
+  .cell:is([data-side='b'], [data-side='t']):not([data-kind='street']) .badge { inset: auto 0.15cqw 0.25cqw auto; }
+  .cell:is([data-side='b'], [data-side='t']):not([data-kind='street'])[data-mortgaged='true'] .badge { bottom: calc(0.9cqw + max(11px, 1.6cqw)); }
+  .cell:is([data-side='b'], [data-side='t']):not([data-kind='street']):has(.badge) .price:not(.off) { margin-right: 1.9cqw; }
+
+  /* Turned over: the band is struck through and the price gives way to the word. */
+  .cell[data-mortgaged='true'] .band { background: repeating-linear-gradient(-45deg, var(--tone) 0 0.4cqw, var(--board) 0.4cqw 0.8cqw); }
+  .cell[data-mortgaged='true'] :is(.name, .icon) { color: var(--faint); }
+  .cell[data-mortgaged='true']:is([data-side='l'], [data-side='r']) .icon { display: none; }
+  .cell .off { color: var(--bad); font-weight: 600; }
+  /* The space in play is the one to read. */
+  .cell[data-lit='active'] :is(.name, .icon, .price:not(.off)) { color: var(--ink); }
+
+  /* The corners. */
+  .cell[data-kind='go'] .face { padding-block: 1.1cqw 0.9cqw; }
+  .cell .go { font-family: var(--font-display); font-weight: 800; font-size: 5cqw; line-height: 0.8; color: var(--good); }
+  .cell .arrow { width: 3cqw; height: 3cqw; color: var(--bad); }
+  .cell[data-kind='go'] .arrow { width: 7.4cqw; height: 1.9cqw; }
+  .cell[data-kind='parking'] .face, .cell[data-kind='gotojail'] .face { justify-content: flex-start; gap: 0.9cqw; padding-top: 1.2cqw; }
+  .cell[data-kind='parking'] .icon { color: var(--focus); }
+  .cell[data-kind='gotojail'] .arrow { order: -1; align-self: end; }
+  .cell .lockup { position: absolute; inset: 0 0 auto auto; width: 70%; height: 70%; display: grid; grid-template-rows: auto 1fr; justify-items: center; gap: 0.6cqw; padding: 0.7cqw; background: var(--soft); color: var(--board); }
+  .cell .bars { width: 100%; border-block: 0.35cqw solid; background: linear-gradient(90deg, currentColor 0.35cqw, transparent 0) 0 0 / calc((100% - 0.35cqw) / 5); }
+  .cell .visiting { position: absolute; inset: auto 0 0 30%; height: 30%; display: grid; place-items: center; }
+
+  /* The country or state of a colour, along the inner edge, from the first of its cities to the last. */
+  .region {
+    z-index: 1; display: flex; align-items: center; gap: 0.8cqw; margin: 0.7cqw 0; padding-inline: 2.6cqw; pointer-events: none;
+    font-family: var(--font-board); font-weight: 650; font-size: max(11px, 1.6cqw); line-height: 1; letter-spacing: 0.03em; white-space: nowrap; color: var(--ink);
+  }
+  .region::before, .region::after { content: ''; flex: 1; block-size: max(2px, 0.3cqw); border-radius: 1px; background: color-mix(in oklab, var(--tone), var(--ink) 10%); }
+  .region[data-side='b'] { align-self: end; }
+  .region[data-side='t'] { align-self: start; }
+  .region[data-side='l'] { justify-self: start; writing-mode: vertical-rl; rotate: 180deg; margin: 0 0.7cqw; }
+  .region[data-side='r'] { justify-self: end; writing-mode: vertical-rl; margin: 0 0.7cqw; }
+
+  /* The middle: the game's sign, the two decks and the dice, and room for the decision panel. */
+  .centre { grid-area: 2 / 2 / 11 / 11; position: relative; overflow: hidden; background: var(--centre); }
+  .sign { position: absolute; top: 3cqw; left: 50%; width: 29cqw; translate: -50% 0; display: flex; flex-direction: column; align-items: center; }
+  .sign svg { width: 100%; }
+  .wordmark { margin: 0.9cqw -0.2em 0 0; font-family: var(--font-display); font-weight: 750; font-size: 4cqw; line-height: 1; letter-spacing: 0.2em; text-transform: uppercase; }
+  .sign small { margin-top: 0.6cqw; font-family: var(--font-board); font-size: max(11.5px, 1.75cqw); line-height: 1; color: var(--soft); }
+  .deck {
+    position: absolute; top: 4.4cqw; width: 13.5cqw; aspect-ratio: 1.5; border-radius: 0.8cqw; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.5cqw;
+    font-family: var(--font-board); font-weight: 650; font-size: max(11px, 1.65cqw); line-height: 1; color: var(--on-deck); background: var(--tone);
+    box-shadow: inset 0 0 0 0.35cqw var(--tone), inset 0 0 0 calc(0.35cqw + 1px) color-mix(in oklab, var(--on-deck), transparent 45%), 0.25cqw 0.25cqw 0 color-mix(in oklab, var(--tone), black 30%), 0 0.5cqw 1cqw -0.3cqw var(--shade);
+  }
+  .deck svg { width: 3.4cqw; height: 3.4cqw; }
+  .dice-spot { position: absolute; top: 27.5cqw; left: 50%; translate: -50% 0; }
+  .jackpot { position: absolute; top: 15.6cqw; left: 4.4cqw; width: 13.5cqw; font-family: var(--font-board); font-weight: 650; font-size: max(11.5px, 1.6cqw); line-height: 1.15; text-align: center; color: var(--note); }
+  /* Behind a drawn card, so nothing else in the middle asks to be read. */
+  .card-veil { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; perspective: 900px; background: color-mix(in oklab, var(--centre), transparent 18%); animation: fade 0.2s; }
+  .here { display: none; }
+  /* The decision panel, on the middle of a large board or below a small one. */
+  .stage { container: stage / inline-size; padding: 0.75rem; }
+  /* What is for sale: beside its deed where there is room, else in a few lines so the dice stay in view. */
+  .buy-deed, .buy-tag, .buy .place { display: none; }
+  .buy-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; }
+  .buy-top > [role='timer'] { grid-area: 1 / 2 / span 2; }
+  .buy-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.6rem; }
+  .buy-price { font-size: 1.25rem; }
+  .buy-do { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.5rem; }
+  /* What is auctioned, and for how much: in two lines, or in one where the panel is wide but low. */
+  .lot { display: grid; grid-template: 'icon name ring' auto 'bid bid bid' auto / auto minmax(0, 1fr) auto; gap: 0.5rem 0.75rem; align-items: center; }
+  .lot-icon { grid-area: icon; }
+  .lot-name { grid-area: name; min-width: 0; }
+  .lot > [role='timer'] { grid-area: ring; }
+  .lot-bid { grid-area: bid; min-width: 0; display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.75rem; border-radius: 0.75rem; background: var(--page); }
+  .lot-sum { font-size: 1.375rem; }
+  .lot-top { margin-left: auto; min-width: 0; display: flex; align-items: center; gap: 0.5rem; }
+  @container stage (min-width: 25rem) {
+    .lot { grid-template: 'icon name bid ring' auto / auto minmax(0, 1fr) auto auto; }
+    .lot-bid { max-width: 13rem; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 0.6rem; padding: 0.2rem 0.75rem; }
+    .lot-bid > :first-child { grid-column: 1 / -1; line-height: 1.2; }
+    .lot-top .avatar { width: 1.35rem !important; height: 1.35rem !important; }
+  }
+  /* On the board there is room for the postcard, and it has the name. */
+  @container board (min-width: 560px) {
+    .buy .place { display: flex; min-height: 5rem; margin: -0.75rem -0.75rem 0.75rem; padding: 0.6rem 5rem 0.6rem 0.9rem; border-radius: 0.9rem 0.9rem 0 0; }
+    .buy .place[data-photo='true'] { min-height: 6.6rem; padding-right: 38%; }
+    .buy .place-name { font-size: 1.4rem; }
+    .buy-name { display: none; }
+  }
+  @container board (min-width: 720px) {
+    .stage { padding: 0.875rem; }
+    .buy { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1rem; }
+    .buy .place { grid-column: 1 / -1; margin: -0.875rem -0.875rem 0; }
+    .buy .place[data-photo='true'] { min-height: 7.25rem; }
+    /* The dice have done their work: they make way for it. */
+    .centre:has(.buy .place[data-photo='true']) .dice-spot { visibility: hidden; }
+    .buy-deed, .buy-tag, .buy-head { display: block; }
+    .buy-more { display: none; }
+    .buy-price { font-size: 1.875rem; }
+    .buy-top > [role='timer'] { grid-area: 1 / 2; }
+    .buy-say { grid-column: 1 / -1; }
+    .buy-do { grid-auto-flow: row; }
+    .lot { grid-template: 'icon name ring' auto 'bid bid bid' auto / auto minmax(0, 1fr) auto; }
+    .lot-bid { max-width: none; display: flex; gap: 0.6rem; padding: 0.5rem 0.875rem; }
+    .lot-sum { font-size: 1.75rem; }
+  }
+  /* A long question lies over the dice, so they are put away for as long as it takes. */
+  @container board (max-width: 719.98px) { .centre:has([data-tall]) .dice-spot { visibility: hidden; } }
+
+  .piece {
+    position: absolute; z-index: 6; left: var(--x); top: var(--y); width: 3.5cqw; height: 3.5cqw; translate: -50% -50%; scale: var(--k); pointer-events: none;
+    transition: left var(--hop, 160ms) cubic-bezier(0.45, 0, 0.4, 1), top var(--hop, 160ms) cubic-bezier(0.45, 0, 0.4, 1);
+  }
+  .piece .token { width: 100% !important; height: 100% !important; box-shadow: inset 0 0 0 0.2cqw color-mix(in oklab, var(--tone), white 55%), 0 0.26cqw 0 color-mix(in oklab, var(--tone), black 45%), 0 0.6cqw 0.8cqw -0.1cqw var(--shade); }
+  .piece[data-active='true']::before { content: ''; position: absolute; inset: -0.5cqw; border-radius: 50%; border: 0.26cqw solid var(--highlight); animation: ring 1.8s ease-in-out infinite; }
+
+  .piece[data-moving='true'] { z-index: 9; scale: 1.12; }
+  .piece[data-moving='true'] .hop { animation: hop var(--hop, 160ms) ease-out; }
+
+  /* Dice: real cubes, so every face is where it should be. */
+  .dice-tray { display: flex; gap: 2.4cqw; }
+  .die { --s: 6.4cqw; width: var(--s); height: var(--s); position: relative; perspective: 60cqw; }
+  .die .cube { position: absolute; inset: 0; transform-style: preserve-3d; }
+  .die .side { position: absolute; inset: 0; border-radius: 17%; background: var(--die); display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 13%; backface-visibility: hidden; box-shadow: inset 0 0 0.6cqw var(--die-side), inset 0 0 0 1px var(--die-side); }
+  .die i { border-radius: 50%; margin: 9%; background: var(--pip); }
+  .die .shade { position: absolute; left: 4%; right: 4%; top: 86%; height: 26%; border-radius: 50%; background: var(--shade); filter: blur(0.6cqw); }
+
+  /* A space cut out of a board 780px wide, for the key in the help. */
+  .sample { flex: none; position: relative; width: 63px; height: 92px; overflow: hidden; border-radius: 4px; box-shadow: 0 0 0 1px var(--edge), var(--shadow-panel); }
+  .sample[data-corner='true'] { width: 92px; }
+  .sample-board { container: board / inline-size; position: absolute; inset: 0 auto 0 0; width: 780px; }
+  .sample-board > .cell { width: 63px; height: 100%; }
+  .sample[data-corner='true'] .cell { width: 92px; }
+
+  /*
+   * A postcard of a property. The photo stands at the right and fades out towards the words. It has no
+   * sky of its own, so it gets the one of the board.
+   */
+  .place {
+    position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; min-height: 6rem; padding: 0.9rem 5rem 0.75rem 1.25rem;
+    background: linear-gradient(var(--sky), color-mix(in oklab, var(--sky), var(--board) 45%)); color: var(--ink);
+  }
+  .place[style*='--tone'] { border-top: 0.75rem solid var(--tone); }
+  .place[data-photo='true'] { min-height: 10rem; padding-right: 42%; }
+  .place img { position: absolute; z-index: -1; right: 0; bottom: 0; height: 100%; aspect-ratio: 4 / 3; mask-image: linear-gradient(90deg, transparent, black 26%); }
+  .place > :not(img) { paint-order: stroke fill; -webkit-text-stroke: 3px var(--sky); }
+  .place-name { font-size: 1.6rem; line-height: 1.1; overflow-wrap: break-word; }
+  .place-icon { position: absolute; right: 1.25rem; bottom: 0.9rem; width: 3rem; height: 3rem; color: var(--soft); }
+
+  /* The same in small, for lists. */
+  .thumb {
+    flex: none; width: 3.25rem; height: 2.6rem; border-radius: 6px; border-top: 5px solid var(--tone);
+    background: var(--photo) 50% 100% / auto 128% no-repeat, linear-gradient(var(--sky), color-mix(in oklab, var(--sky), var(--board) 45%));
+  }
+  .thumb[data-flying='true'] { background-size: 115% auto, auto; background-position: 50% 60%, 0 0; }
+
+  /* A title deed: what it earns and costs. */
+  .deed { background: var(--field); color: var(--ink); border-radius: 10px; border: 1px solid var(--line); overflow: hidden; }
+
+  /* Names are at their smallest here, and take three lines sooner. */
+  @container board (max-width: 659.98px) {
+    .cell .name { line-height: 0.95; }
+    .cell:is([data-side='l'], [data-side='r']) .face { padding-block: 0.3cqw 0.2cqw; }
+    .deck { width: 15.5cqw; }
+  }
+  @container board (max-width: 559.98px) {
+    .board { --band: 5cqw; --badge: 3.8cqw; }
+    .cell :is(.name, .price) { display: none; }
+    .cell :is(.face, .foot) { justify-content: center; padding: 0; }
+    .cell[data-kind='street'] .face { display: none; }
+    .cell .icon { width: 5.2cqw !important; height: 5.2cqw !important; }
+    .region { display: none; }
+    /* Without a name to leave room for, the sight fills its space. */
+    .cell .view { --photo-size: auto 134%; --paper: linear-gradient(transparent, transparent); }
+    .cell[data-kind='station']:is([data-side='b'], [data-side='t']) .view:not([data-flying='true']) { --photo-size: auto 90%; }
+    /* One house, with their number in it. */
+    .cell .houses { inset: auto; }
+    .cell[data-side='b'] .houses { top: 0; left: 0.15cqw; }
+    .cell[data-side='t'] .houses { bottom: 0; left: 0.15cqw; }
+    .cell[data-side='l'] .houses { top: 0.1cqw; right: 0; }
+    .cell[data-side='r'] .houses { top: 0.1cqw; left: 0; }
+    .houses svg { width: 4.3cqw; height: 4.3cqw; }
+    .cell .houses svg.hotel { width: 4.6cqw; height: 3.5cqw; margin-top: 0; }
+    .houses :is(svg + svg, .door) { display: none; }
+    .houses:not([data-n='0'], [data-n='5'])::after { content: attr(data-n); position: absolute; inset: 0; display: grid; place-items: center; padding-top: 0.5cqw; font: 700 max(11px, 2.9cqw) / 1 var(--font-board); color: var(--roof-line); }
+    .cell .lockup { display: block; padding: 1cqw; }
+    .cell .bars { display: block; height: 100%; border-width: 0.6cqw; background: linear-gradient(90deg, currentColor 0.6cqw, transparent 0) 0 0 / calc((100% - 0.6cqw) / 4); }
+    .cell:is([data-side='b'], [data-side='t']):not([data-kind='street']) .badge { inset: auto 0.2cqw 0.2cqw auto; }
+    .cell[data-mortgaged='true'] .icon { display: block !important; opacity: 0.4; }
+    .cell .go { font-size: 5.8cqw; }
+    .piece { left: var(--small-x); top: var(--small-y); scale: var(--small-k); width: 5.3cqw; height: 5.3cqw; }
+    .sign { width: 38cqw; }
+    .wordmark { font-size: 5.4cqw; }
+    .deck { font-size: 0; width: 12cqw; top: 5cqw; }
+    .deck svg { width: 5cqw; height: 5cqw; }
+    .dice-spot { top: 36cqw; }
+    .dice-tray { gap: 3.4cqw; }
+    .die { --s: 10.5cqw; }
+    .jackpot { top: 15cqw; left: 3cqw; width: 16cqw; }
+    .here {
+      position: absolute; inset: auto 3cqw 3cqw; min-height: 48px; padding: 6px 12px; display: flex; align-items: center; gap: 10px; text-align: left;
+      border-radius: 10px; border: 1px solid var(--line); background: var(--raised);
+    }
+    .here-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 15px; }
+  }
+  /* The smallest phones: only the words fit in the middle, so the photo shrinks to its colour and the board doesn't say its name. */
+  @container board (max-width: 299.98px) {
+    .sign small { display: none; }
+    .dice-spot { top: 32.5cqw; }
+    .here { inset: auto 1.5cqw 1.5cqw; padding: 4px 8px; gap: 8px; }
+    .here .thumb { width: 10px; height: 28px; border: 0; border-radius: 4px; background: var(--tone); }
+    .here svg { display: none; }
+    .here-name { font-size: 14px; }
+    .here-region { display: none; }
+  }
+  /* The button that zooms in is beside the dice. Zoomed in, it is out of the way. */
+  .zoomer { container: zoomer / inline-size; position: relative; }
+  .zoom { position: absolute; z-index: 10; right: 15.5%; top: 46%; }
+  @container zoomer (max-width: 309.98px) { .zoom { right: 14.5%; top: 37.5%; } }
+  .zoom[data-in='true'] { inset: auto 8px 8px auto; }
+}
+@keyframes plot { 50% { opacity: 0.45; } }
+@keyframes land { from { box-shadow: inset 0 0 0 0.9cqw var(--accent); background: color-mix(in oklab, var(--accent), transparent 65%); } to { box-shadow: inset 0 0 0 0.1cqw transparent; background: transparent; } }

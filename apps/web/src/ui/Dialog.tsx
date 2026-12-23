@@ -9,6 +9,8 @@ interface Props {
   title: string;
   /** Shown instead of the plain title. */
   heading?: ReactNode;
+  /** A picture across the top, with the title in it. */
+  cover?: ReactNode;
   id: string;
   width?: string;
   onClose: () => void;
@@ -16,7 +18,7 @@ interface Props {
   bare?: boolean;
   children: ReactNode;
 }
-export function Dialog({ title, heading, id, width, onClose, footer, bare, children }: Props) {
+export function Dialog({ title, heading, cover, id, width, onClose, footer, bare, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const el = ref.current!;
@@ -41,12 +43,19 @@ export function Dialog({ title, heading, id, width, onClose, footer, bare, child
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div className="sheet-body">
-        <header className="flex items-center gap-3 px-5 pt-4 pb-3">
-          <div className="min-w-0 flex-1">{heading ?? <h2 className="text-xl">{title}</h2>}</div>
-          <button type="button" className="icon-btn -mr-2" onClick={onClose} aria-label="Close"><X /></button>
-        </header>
+        {cover ? (
+          <header className="relative mb-4 flex-none">
+            {cover}
+            <button type="button" className="icon-btn absolute top-5 right-3 bg-raised shadow-panel" onClick={onClose} aria-label="Close"><X /></button>
+          </header>
+        ) : (
+          <header className="flex items-center gap-3 px-5 pt-4 pb-3">
+            <div className="min-w-0 flex-1">{heading ?? <h2 className="text-xl">{title}</h2>}</div>
+            <button type="button" className="icon-btn -mr-2" onClick={onClose} aria-label="Close"><X /></button>
+          </header>
+        )}
         <div className={bare ? 'min-h-0 flex-1 overflow-y-auto' : 'min-h-0 flex-1 overflow-y-auto px-5 pb-5'} tabIndex={0}>{children}</div>
-        {footer && <footer className="hairline flex flex-wrap items-center justify-end gap-2 border-t bg-navy/80 px-5 py-3">{footer}</footer>}
+        {footer && <footer className="hairline flex flex-wrap items-center justify-end gap-2 border-t bg-surface px-5 py-3">{footer}</footer>}
       </div>
     </dialog>
   );
@@ -74,7 +83,7 @@ export function Tabs<T extends string>({ label, tabs, at, onPick, className = ''
           role="tab"
           aria-selected={at === t.id}
           tabIndex={at === t.id ? 0 : -1}
-          className={`min-h-9 shrink-0 rounded-lg px-3 font-display text-[14px] font-medium transition-colors ${at === t.id ? 'bg-ridge text-paper' : 'text-mist hover:text-paper'}`}
+          className={`min-h-9 shrink-0 rounded-lg px-3 font-display text-[14px] font-medium transition-colors pointer-coarse:min-h-11 ${at === t.id ? 'bg-lift text-ink' : 'text-faint hover:text-ink'}`}
           onClick={() => onPick(t.id)}
         >
           {t.name}

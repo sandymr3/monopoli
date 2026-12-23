@@ -35,8 +35,8 @@ export default defineConfig({
         start_url: './',
         scope: './',
         display: 'standalone',
-        theme_color: '#0b1220',
-        background_color: '#0b1220',
+        theme_color: '#dfe3da',
+        background_color: '#dfe3da',
         categories: ['games'],
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
@@ -45,7 +45,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{html,js,css,woff2,mp3,png,svg,webmanifest}'],
+        globPatterns: ['**/*.{html,js,css,woff2,mp3,png,svg,webp,webmanifest}'],
         maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: 'index.html',
         cleanupOutdatedCaches: true,

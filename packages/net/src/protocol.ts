@@ -3,7 +3,7 @@ import { isLink, type Action, type ChainHead, type GameEvent, type GameState, ty
 import type { RoomState } from './room.ts';
 
 /** Bump with every breaking change: different versions can't share a room. */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 export interface Draw {
   n: number;
@@ -91,14 +91,14 @@ export function decode(data: Uint8Array): Message | null {
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : -1);
 const side = (v: unknown): Side => {
   const o = (v && typeof v === 'object' ? v : {}) as Partial<Side>;
-  return { cash: num(o.cash), spaces: Array.isArray(o.spaces) ? o.spaces.slice(0, 40).map(num) : [], cards: num(o.cards) };
+  return { cash: num(o.cash), spaces: Array.isArray(o.spaces) ? o.spaces.slice(0, 40).map(num) : [], cards: num(o.cards), pardons: num(o.pardons) };
 };
 
 /** A player's action from the network, rebuilt with only the fields it should have. */
 export function cleanAction(v: unknown): Action | null {
   const o = (v && typeof v === 'object' ? v : {}) as Record<string, unknown>;
   switch (o.t) {
-    case 'roll': case 'buy': case 'decline': case 'pass': case 'end': case 'payJail': case 'useCard': case 'bankrupt': case 'resign':
+    case 'roll': case 'buy': case 'decline': case 'pass': case 'end': case 'payJail': case 'useCard': case 'payRent': case 'pardon': case 'bankrupt': case 'resign':
       return { t: o.t };
     case 'bid':
       return { t: 'bid', amount: num(o.amount) };
@@ -114,7 +114,7 @@ export function cleanAction(v: unknown): Action | null {
 }
 
 /** Actions that answer one particular moment: refused if the match has moved on since the click. */
-export const MOMENTARY: ReadonlySet<Action['t']> = new Set(['roll', 'buy', 'decline', 'end', 'payJail', 'useCard', 'bankrupt']);
+export const MOMENTARY: ReadonlySet<Action['t']> = new Set(['roll', 'buy', 'decline', 'end', 'payJail', 'useCard', 'payRent', 'pardon', 'bankrupt']);
 export const isReveal = (r: unknown): r is Reveal => {
   const o = r as Reveal | null;
   return !!o && typeof o.pid === 'string' && Number.isInteger(o.k) && isLink(o.value);

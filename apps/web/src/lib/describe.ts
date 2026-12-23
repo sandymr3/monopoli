@@ -1,10 +1,10 @@
 /** Match events in words, sorted into the kinds the activity feed can filter by. */
-import { GROUP_NAMES, JAIL, spaceName, type EventKind, type GameEvent, type GameState, type OverReason, type PayReason, type Side } from '@meridian/game';
-import { count, money } from './format.ts';
+import { BOARDS, DECK_NAMES, groupName, JAIL, spaceName, type EventKind, type GameEvent, type GameState, type OverReason, type PayReason, type Side } from '@meridian/game';
+import { count, list, money } from './format.ts';
 
 export type FeedKind = 'move' | 'property' | 'money' | 'trade' | 'jail' | 'special' | 'out';
 export const FEED_KINDS: Record<FeedKind, string> = {
-  move: 'Dice and movement', property: 'Property', money: 'Money', trade: 'Trades', jail: 'Jail', special: 'Special', out: 'Eliminations',
+  move: 'Dice and moves', property: 'Properties', money: 'Money', trade: 'Trades', jail: 'Jail', special: 'Cards and events', out: 'Who is out',
 };
 export interface Line {
   kind: FeedKind;
@@ -33,7 +33,7 @@ export const WHY: Record<PayReason, string> = {
 const reason = (w: PayReason): string => (w === 'seat' || w === 'parking' ? WHY[w] : WHY[w].replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()));
 
 export function sideText(s: GameState, x: Side): string {
-  const parts = [...(x.cash ? [money(x.cash, s.rules)] : []), ...x.spaces.map((i) => spaceName(s.rules, i)), ...(x.cards ? [count(x.cards, 'jail card')] : [])];
+  const parts = [...(x.cash ? [money(x.cash, s.rules)] : []), ...x.spaces.map((i) => spaceName(s.rules, i)), ...(x.pardons ? [count(x.pardons, 'Rent Pardon')] : []), ...(x.cards ? [count(x.cards, 'jail card')] : [])];
   return parts.length ? parts.join(', ') : 'nothing';
 }
 
@@ -41,11 +41,13 @@ export function describe(e: GameEvent, s: GameState): Line | null {
   const name = (p: number | null) => (p === null ? 'the Bank' : s.players[p]!.name);
   const at = (i: number) => spaceName(s.rules, i);
   const m = (v: number) => money(v, s.rules);
+  /** A house stands on Boardwalk, but in Paris. */
+  const on = BOARDS[s.rules.board].regions ? 'in' : 'on';
   switch (e.t) {
     case 'begin': return { kind: 'special', p: null, text: `Turn order: ${e.order.map(name).join(', ')}.` };
-    case 'deal': return { kind: 'property', p: e.p, text: `${name(e.p)} was dealt ${e.spaces.map(at).join(' and ')}.` };
+    case 'deal': return { kind: 'property', p: e.p, text: `${name(e.p)} was dealt ${list(e.spaces.map(at))}.` };
     case 'roll': return { kind: 'move', p: e.p, text: `${name(e.p)} rolled ${e.dice[0]} + ${e.dice[1]}${e.dice[0] === e.dice[1] ? ', doubles' : ''}${e.why === 'utility' ? ' for the utility' : ''}.` };
-    case 'move': return e.how === 'jail' ? null : { kind: 'move', p: e.p, text: `${name(e.p)} ${e.how === 'back' ? 'went back' : 'moved'} to ${at(e.to)}.` };
+    case 'move': return e.how === 'jail' ? null : { kind: 'move', p: e.p, text: `${name(e.p)} ${e.to === JAIL ? 'is just visiting' : e.how === 'back' ? 'went back to' : 'moved to'} ${at(e.to)}.` };
     case 'pay': {
       if (e.why === 'buy' || e.why === 'auction' || e.why === 'build' || e.why === 'sell' || e.why === 'mortgage' || e.why === 'unmortgage' || e.why === 'trade') return null; // told by their own events
       const amount = e.amount;
@@ -54,18 +56,19 @@ export function describe(e: GameEvent, s: GameState): Line | null {
       if (e.to !== null) return { kind: 'money', p: e.to, amount, text: `${name(e.to)} collected ${m(amount)}: ${reason(e.why)}.` };
       return { kind: e.why === 'jail' ? 'jail' : 'money', p: e.from, amount, text: `${name(e.from)} paid ${m(amount)}: ${reason(e.why)}.` };
     }
-    case 'card': return { kind: 'special', p: e.p, text: `${name(e.p)} drew ${e.deck === 'chance' ? 'Chance' : 'Community Fund'}: ${e.text}` };
+    case 'card': return { kind: 'special', p: e.p, text: `${name(e.p)} drew ${DECK_NAMES[e.deck]}: ${e.text}` };
     case 'buy': return { kind: 'property', p: e.p, amount: e.price, text: `${name(e.p)} bought ${at(e.space)} for ${m(e.price)}.` };
     case 'auction': return { kind: 'property', p: e.by, text: `${at(e.space)} went to auction.` };
     case 'bid': return { kind: 'property', p: e.p, text: `${name(e.p)} bid ${m(e.amount)} for ${at(e.space)}.` };
     case 'sold': return { kind: 'property', p: e.p, text: e.p === null ? `Nobody bid for ${at(e.space)}.` : `${name(e.p)} won ${at(e.space)} for ${m(e.price)}.` };
-    case 'set': return { kind: 'property', p: e.p, text: `${name(e.p)} completed the ${GROUP_NAMES[e.group]} set.` };
-    case 'build': return { kind: 'property', p: e.p, text: `${name(e.p)} built a ${e.houses === 5 ? 'hotel' : 'house'} in ${at(e.space)}.` };
-    case 'sell': return { kind: 'property', p: e.p, text: `${name(e.p)} sold buildings in ${at(e.space)}.` };
+    case 'set': return { kind: 'property', p: e.p, text: `${name(e.p)} completed the ${groupName(s.rules, e.group)} set.` };
+    case 'build': return { kind: 'property', p: e.p, text: `${name(e.p)} built a ${e.houses === 5 ? 'hotel' : 'house'} ${on} ${at(e.space)}.` };
+    case 'sell': return { kind: 'property', p: e.p, text: `${name(e.p)} sold buildings ${on} ${at(e.space)}.` };
     case 'mortgage': return { kind: 'property', p: e.p, text: `${name(e.p)} ${e.on ? 'mortgaged' : 'paid off the mortgage on'} ${at(e.space)}.` };
     case 'jail': return { kind: 'jail', p: e.p, text: `${name(e.p)} went to Jail${e.why === 'doubles' ? ' for too many doubles' : ''}.` };
     case 'free': return { kind: 'jail', p: e.p, text: `${name(e.p)} left Jail ${e.how === 'fee' ? 'by paying the fee' : e.how === 'card' ? 'with a card' : 'by rolling doubles'}.` };
     case 'stay': return { kind: 'jail', p: e.p, text: `${name(e.p)} stays in Jail. ${count(e.left, 'try', 'tries')} left.` };
+    case 'pardon': return { kind: 'money', p: e.p, amount: e.amount, text: `${name(e.p)} used a Rent Pardon for ${at(e.space)} and saved ${m(e.amount)}.` };
     case 'trade': {
       const t = e.trade;
       if (e.what === 'done') return { kind: 'trade', p: t.to, text: `${name(t.from)} traded ${sideText(s, t.give)} for ${name(t.to)}\u2019s ${sideText(s, t.want)}.` };
@@ -82,5 +85,3 @@ export function describe(e: GameEvent, s: GameState): Line | null {
     default: return null;
   }
 }
-/** Where a player is, for their card. */
-export const placeOf = (s: GameState, p: number): string => (s.players[p]!.pos === JAIL ? 'Visiting Jail' : spaceName(s.rules, s.players[p]!.pos));

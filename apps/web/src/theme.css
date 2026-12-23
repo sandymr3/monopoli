@@ -1,0 +1,242 @@
+/*
+ * Every colour in the game: one block per look, with the same names in each. Everything else uses the
+ * names. test/theme.test.ts fails when a colour is written anywhere else, when text is hard to read,
+ * when a look glares, or when two street colours look alike.
+ *
+ *   page, surface, raised     the table, the panels on it, and what lies on those
+ *   field, lift               inputs and wells; the tab or row that is picked
+ *   ink, soft, faint          text, from the strongest to the weakest
+ *   line, edge                hairlines; the outline of what can be pressed or filled in
+ *   accent, on-accent         the one main action
+ *   good, bad, note           words about gains, losses, and things worth noticing
+ *   highlight, focus          whose turn it is and what is picked; where the keyboard is
+ *   board, centre, keyline    the paper of the board, its middle, and the lines printed on it
+ *   sky-share                 how much of its street's colour is in the sky behind a photo
+ *   g-*, p-*                  the eight streets, and the eight players
+ */
+:root,
+[data-theme='daylight'] {
+  color-scheme: light;
+  --page: #dfe3da;
+  --surface: #edefe6;
+  --raised: #f6f6ef;
+  --field: #fafaf5;
+  --lift: #d2d9cc;
+  --ink: #2f3a37;
+  --soft: #4f5c57;
+  --faint: #586560;
+  --line: #c6cdc0;
+  --edge: #7c8881;
+  --accent: #2a6656;
+  --on-accent: #f6f6ef;
+  --good: #2a6656;
+  --bad: #9a382e;
+  --note: #74530f;
+  --highlight: #a9761b;
+  --focus: #1f5f9c;
+  --board: #e9ece0;
+  --sky-share: 26%;
+  --centre: #e3e7da;
+  --keyline: #5d6a65;
+  --shade: rgb(47 58 55 / 0.3);
+  --veil: rgb(47 58 55 / 0.42);
+  --die: #fbfaf3;
+  --die-side: #dcddd0;
+  --pip: #2f3a37;
+  --bill: #dcebdc;
+  --bill-ink: #1f5544;
+}
+[data-theme='dusk'] {
+  color-scheme: dark;
+  --page: #262c2e;
+  --surface: #2f3638;
+  --raised: #394143;
+  --field: #252b2d;
+  --lift: #454f51;
+  --ink: #dfe0d8;
+  --soft: #bcc1b9;
+  --faint: #b0b6ae;
+  --line: #465053;
+  --edge: #8b9691;
+  --accent: #93cbb4;
+  --on-accent: #1e2a26;
+  --good: #93cbb4;
+  --bad: #eda99d;
+  --note: #e2c27e;
+  --highlight: #d0a957;
+  --focus: #9ccaf0;
+  --board: #3b4344;
+  --sky-share: 20%;
+  --centre: #353d3e;
+  --keyline: #9da59d;
+  --shade: rgb(0 0 0 / 0.5);
+  --veil: rgb(18 22 23 / 0.6);
+  --die: #dedcd0;
+  --die-side: #b9b8ab;
+  --pip: #2a3133;
+  --bill: #cddfcf;
+  --bill-ink: #1d4a3b;
+}
+[data-theme='sand'] {
+  color-scheme: light;
+  --page: #e6dac6;
+  --surface: #f1e8d8;
+  --raised: #f8f1e4;
+  --field: #fcf7ed;
+  --lift: #dfcfb3;
+  --ink: #43352a;
+  --soft: #645448;
+  --faint: #695a4d;
+  --line: #d6c6aa;
+  --edge: #907e68;
+  --accent: #1f5a66;
+  --on-accent: #fbf4e8;
+  --good: #2d6244;
+  --bad: #98302a;
+  --note: #6f4c0e;
+  --highlight: #a86a18;
+  --focus: #1f5f9c;
+  --board: #efe4d0;
+  --sky-share: 24%;
+  --centre: #eaddc6;
+  --keyline: #77654f;
+  --shade: rgb(67 53 42 / 0.3);
+  --veil: rgb(67 53 42 / 0.42);
+  --die: #fffaf0;
+  --die-side: #e0d3bb;
+  --pip: #43352a;
+  --bill: #dfe8d0;
+  --bill-ink: #2b5136;
+}
+/* For low vision: the only look with pure black and white, and never picked by itself. */
+[data-theme='contrast'] {
+  color-scheme: light;
+  --page: #ffffff;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --field: #ffffff;
+  --lift: #dde3e2;
+  --ink: #000000;
+  --soft: #1f2937;
+  --faint: #374151;
+  --line: #8b9390;
+  --edge: #1f2937;
+  --accent: #0b4f3f;
+  --on-accent: #ffffff;
+  --good: #0b4f3f;
+  --bad: #8b1a10;
+  --note: #5c3d00;
+  --highlight: #8a5a00;
+  --focus: #0047b3;
+  --board: #ffffff;
+  --sky-share: 20%;
+  --centre: #ffffff;
+  --keyline: #000000;
+  --shade: rgb(0 0 0 / 0.35);
+  --veil: rgb(0 0 0 / 0.55);
+  --die: #ffffff;
+  --die-side: #d5d8d6;
+  --pip: #000000;
+  --bill: #e3f3e6;
+  --bill-ink: #06382b;
+}
+
+/* The streets, in the colours of the official board, a little softened. */
+:root,
+[data-theme] {
+  --g-brown: #734227;
+  --g-sky: #a2d5ee;
+  --g-pink: #d766ad;
+  --g-orange: #ea9c4e;
+  --g-red: #d6463a;
+  --g-yellow: #f3e068;
+  --g-green: #3c8a65;
+  --g-navy: #294f92;
+  /* The players, by token: far enough apart as thin lines in the chart, too. */
+  --p-0: #3281de;
+  --p-1: #d75724;
+  --p-2: #019366;
+  --p-3: #af7301;
+  --p-4: #d55181;
+  --p-5: #008300;
+  --p-6: #7e73d5;
+  --p-7: #d45758;
+  --on-token: #ffffff;
+  /* The same in every look: buildings, and the backs of the cards. */
+  --house: #2f8f63;
+  --house-roof: #1d6244;
+  --hotel: #c5362d;
+  --hotel-roof: #8a1f1a;
+  --roof-line: #fbfaf3;
+  --chance: #a8541c;
+  --chest: #2f6190;
+  --on-deck: #f9f3e6;
+}
+[data-theme='dusk'] {
+  --g-brown: #8f5637;
+  --g-sky: #93cfe6;
+  --g-pink: #d879b5;
+  --g-orange: #eba660;
+  --g-red: #df5d4e;
+  --g-yellow: #eeda78;
+  --g-green: #4a9a72;
+  --g-navy: #4a6fba;
+  --p-0: #418fee;
+  --p-1: #e76635;
+  --p-2: #1ca071;
+  --p-3: #c98500;
+  --p-4: #e55f8e;
+  --p-5: #34a12f;
+  --p-6: #9085e9;
+  --p-7: #e66767;
+}
+/* Further apart, for people who see some colours alike. */
+[data-theme][data-colours='friendly'] {
+  --g-brown: #5c331e;
+  --g-sky: #7acdf0;
+  --g-pink: #d077b6;
+  --g-orange: #e9a54a;
+  --g-red: #c93a10;
+  --g-yellow: #f3f07a;
+  --g-green: #0f7d66;
+  --g-navy: #0d4693;
+}
+[data-theme='dusk'][data-colours='friendly'] {
+  --g-brown: #7f5040;
+  --g-sky: #98d6f8;
+  --g-pink: #cc8fba;
+  --g-orange: #ebb052;
+  --g-red: #db5a1c;
+  --g-yellow: #f1f09a;
+  --g-green: #38946d;
+  --g-navy: #3c66b0;
+}
+
+/* The names, as utility classes: `bg-surface`, `text-soft`, `border-edge`. `inline` lets a preview
+   inside the page wear another look. Tailwind's own palette is off, so no class can bypass this file. */
+@theme inline {
+  --color-*: initial;
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-field: var(--field);
+  --color-lift: var(--lift);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
+  --color-note: var(--note);
+  --color-highlight: var(--highlight);
+  --color-focus: var(--focus);
+  --color-board: var(--board);
+  --color-keyline: var(--keyline);
+  --color-shade: var(--shade);
+  --shadow-*: initial;
+  --shadow-panel: 0 1px 2px var(--shade), 0 14px 30px -24px var(--shade);
+  --shadow-float: 0 2px 6px -1px var(--shade), 0 24px 48px -20px var(--shade);
+}

@@ -13,7 +13,7 @@ const open = (c: Ctx) => {
   const k = prompt(c.s).k;
   check(k === 'begin' || k === 'over' ? 'The match isn\u2019t running.' : k === 'auction' ? 'Wait for the auction to finish.' : null);
 };
-const side = (x: Side): Side => ({ cash: Number(x?.cash), spaces: Array.isArray(x?.spaces) ? x.spaces.map(Number).sort((a, b) => a - b) : [], cards: Number(x?.cards) });
+const side = (x: Side): Side => ({ cash: Number(x?.cash), spaces: Array.isArray(x?.spaces) ? x.spaces.map(Number).sort((a, b) => a - b) : [], cards: Number(x?.cards), pardons: Number(x?.pardons) });
 
 export function offer(c: Ctx, from: number, a: { to: number; give: Side; want: Side; counterTo?: number }): void {
   const { s } = c;
@@ -56,6 +56,7 @@ export function accept(c: Ctx, p: number, id: number): void {
     pay(c, from, to, x.cash, 'trade');
     for (const i of x.spaces) s.own[i]!.owner = to;
     s.players[to]!.freeCards.push(...s.players[from]!.freeCards.splice(0, x.cards));
+    s.players[to]!.pardons.push(...s.players[from]!.pardons.splice(0, x.pardons));
   };
   hand(t.give, t.from, t.to);
   hand(t.want, t.to, t.from);

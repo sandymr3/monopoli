@@ -1,21 +1,72 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BOARD, CHANCE, CLASSIC, cleanRules, danger, FUND, GROUPS, groupSpaces, hashState, OWNABLE, presetOf, presetRules, prompt, REFEREE, rentFor, worth, type GameState,
+  BOARD, BOARD_IDS, BOARDS, cardText, CHANCE, CLASSIC, cleanRules, closestPreset, danger, decide, FUND, GROUPS, groupSpaces, hashState, NAME_LENGTH, newMind, OWNABLE, presetOf, presetRules, prompt, raisable, raiseNext, REFEREE, rentFor, spaceName, upgradeMatch, worth,
+  type BoardId, type GameState, type Rules,
 } from '../src/index.ts';
-import { act, balanced, grant, has, match, pays, put, roll } from './helpers.ts';
+import { act, balanced, grant, has, match, pays, put, roll, side } from './helpers.ts';
 
 const rent = (s: GameState, i: number, dice = 7) => rentFor(s, i, { dice });
 
 describe('the board', () => {
-  it('has the classic 40 spaces and two decks of 16', () => {
+  it('has the classic 40 spaces, and two decks of 16 with a Rent Pardon each', () => {
     const n = (k: string) => BOARD.filter((s) => s.kind === k).length;
     expect(BOARD).toHaveLength(40);
     expect([n('street'), n('station'), n('utility'), n('chance'), n('fund'), n('tax')]).toEqual([22, 4, 2, 3, 3, 2]);
     expect([0, 10, 20, 30].map((i) => BOARD[i]!.kind)).toEqual(['go', 'jail', 'parking', 'gotojail']);
     expect(GROUPS.map((g) => groupSpaces(g).length)).toEqual([2, 3, 3, 3, 3, 3, 3, 2]);
-    expect(CHANCE).toHaveLength(16);
-    expect(FUND).toHaveLength(16);
-    expect(new Set(BOARD.filter((s) => s.price).map((s) => s.name)).size).toBe(OWNABLE.length);
+    // At the end, so the numbers of the other cards stay as they were in matches already begun.
+    for (const deck of [CHANCE, FUND]) expect([deck.length, deck.findIndex((k) => k.fx.k === 'pardon')]).toEqual([17, 16]);
+  });
+  // Written by colour, apart from the board table, because a name in the wrong colour is what players complained about.
+  // The streets are those of the official boards; on a board of cities every colour is one country or one state.
+  const NAMES: Record<BoardId, Record<string, string[]>> = {
+    us: {
+      brown: ['Mediterranean Avenue', 'Baltic Avenue'], sky: ['Oriental Avenue', 'Vermont Avenue', 'Connecticut Avenue'], pink: ['St. Charles Place', 'States Avenue', 'Virginia Avenue'], orange: ['St. James Place', 'Tennessee Avenue', 'New York Avenue'],
+      red: ['Kentucky Avenue', 'Indiana Avenue', 'Illinois Avenue'], yellow: ['Atlantic Avenue', 'Ventnor Avenue', 'Marvin Gardens'], green: ['Pacific Avenue', 'North Carolina Avenue', 'Pennsylvania Avenue'], navy: ['Park Place', 'Boardwalk'],
+      station: ['Reading Railroad', 'Pennsylvania Railroad', 'B. & O. Railroad', 'Short Line'], utility: ['Electric Company', 'Water Works'],
+    },
+    london: {
+      brown: ['Old Kent Road', 'Whitechapel Road'], sky: ['The Angel, Islington', 'Euston Road', 'Pentonville Road'], pink: ['Pall Mall', 'Whitehall', 'Northumberland Avenue'], orange: ['Bow Street', 'Marlborough Street', 'Vine Street'],
+      red: ['Strand', 'Fleet Street', 'Trafalgar Square'], yellow: ['Leicester Square', 'Coventry Street', 'Piccadilly'], green: ['Regent Street', 'Oxford Street', 'Bond Street'], navy: ['Park Lane', 'Mayfair'],
+      station: ['King\u2019s Cross Station', 'Marylebone Station', 'Fenchurch St. Station', 'Liverpool St. Station'], utility: ['Electric Company', 'Water Works'],
+    },
+    world: {
+      Egypt: ['Luxor', 'Cairo'], India: ['Mumbai', 'Delhi', 'Agra'], Spain: ['Seville', 'Madrid', 'Barcelona'], Japan: ['Osaka', 'Kyoto', 'Tokyo'],
+      Italy: ['Pisa', 'Venice', 'Rome'], France: ['Marseille', 'Lyon', 'Paris'], UK: ['Liverpool', 'Edinburgh', 'London'], USA: ['San Francisco', 'New York'],
+      station: ['Dubai Airport', 'Changi Airport', 'Heathrow Airport', 'JFK Airport'], utility: ['Electric Company', 'Water Works'],
+    },
+    india: {
+      Telangana: ['Warangal', 'Hyderabad'], 'Uttar Pradesh': ['Lucknow', 'Varanasi', 'Agra'], Rajasthan: ['Jodhpur', 'Udaipur', 'Jaipur'], 'West Bengal': ['Darjeeling', 'Howrah', 'Kolkata'],
+      'Tamil Nadu': ['Thanjavur', 'Madurai', 'Chennai'], Karnataka: ['Hampi', 'Mysuru', 'Bengaluru'], Maharashtra: ['Nagpur', 'Pune', 'Mumbai'], Delhi: ['Old Delhi', 'New Delhi'],
+      station: ['Secunderabad Junction', 'Howrah Junction', 'Kanpur Central', 'Mumbai CSMT'], utility: ['Electric Company', 'Water Works'],
+    },
+  };
+  it.each(BOARD_IDS)('has every name in its colour: %s', (board) => {
+    const got: Record<string, string[]> = {};
+    for (const i of OWNABLE) (got[BOARDS[board].regions?.[BOARD[i]!.group!] ?? BOARD[i]!.group ?? BOARD[i]!.kind] ??= []).push(spaceName({ board, names: {} }, i));
+    expect(got).toEqual(NAMES[board]);
+    const all = Object.values(got).flat();
+    expect(new Set(all).size).toBe(28);
+    expect(Math.max(...all.map((n) => n.length))).toBeLessThanOrEqual(NAME_LENGTH);
+  });
+});
+
+describe('the words on a card', () => {
+  it.each(BOARD_IDS)('match what the card does: %s', (board) => {
+    const rules = { ...CLASSIC, board, currency: BOARDS[board].currency };
+    for (const k of [...CHANCE, ...FUND]) {
+      const text = cardText(k, rules);
+      expect(text).not.toMatch(/[{}]/);
+      expect(text.length).toBeLessThanOrEqual(120);
+      if (k.fx.k === 'goto') expect(text).toContain(`Advance to ${BOARD[k.fx.to]!.names[board]}.`);
+      if (k.fx.k === 'cash') expect(text).toContain(`${k.fx.n > 0 ? 'Collect' : 'Pay'} ${rules.currency}${Math.abs(k.fx.n)}.`);
+      if (k.fx.k === 'station') expect(text).toContain(`the next ${BOARDS[board].station.toLowerCase()}.`);
+    }
+  });
+  it('use the names the host has given', () => {
+    const rules = cleanRules({ board: 'london', names: { 39: 'Our Street' } });
+    expect(CHANCE.map((k) => cardText(k, rules)).filter((t) => t.includes('Our Street'))).toHaveLength(1);
+    expect(cardText({ text: '{to} {constructor} {n}', fx: { k: 'jail' } }, rules)).toBe('{to} {constructor} {n}');
   });
 });
 
@@ -147,7 +198,7 @@ describe('Jail', () => {
 describe('building', () => {
   const rich = () => grant(match(), 0, [6, 8, 9]);
   it('needs the full colour, no mortgages, and an even spread', () => {
-    expect(() => act(grant(match(), 0, [6, 8]), 0, { t: 'build', space: 6 })).toThrow(/every street/);
+    expect(() => act(grant(match(), 0, [6, 8]), 0, { t: 'build', space: 6 })).toThrow(/whole colour/);
     let s = act(rich(), 0, { t: 'build', space: 6 }).state;
     expect(s.players[0]!.cash).toBe(1450);
     expect(() => act(s, 0, { t: 'build', space: 6 })).toThrow(/evenly/);
@@ -185,7 +236,6 @@ describe('mortgages', () => {
 });
 
 describe('trading', () => {
-  const side = (cash = 0, spaces: number[] = [], cards = 0) => ({ cash, spaces, cards });
   const base = () => grant(grant(match(), 0, [1]), 1, [3]);
   it('swaps only when the other side accepts', () => {
     let s = act(base(), 0, { t: 'offer', to: 1, give: side(100), want: side(0, [3]) }).state;
@@ -284,9 +334,21 @@ describe('debt and bankruptcy', () => {
     const d = act(roll(doomed(), [1, 2]).state, REFEREE, { t: 'timeout' }, 90_000).state;
     expect(d.players[0]!.out?.by).toBe(1);
   });
+  it('advises the least painful way to raise money, until there is none', () => {
+    let s = grant(grant(match(), 0, [5, 12]), 0, [6, 8, 9], 1);
+    const [before, all] = [s.players[0]!.cash, raisable(s, 0)];
+    const advice: string[] = [];
+    for (let a = raiseNext(s, 0); a.t !== 'bankrupt'; a = raiseNext(s, 0)) {
+      advice.push(`${a.t} ${'space' in a ? a.space : ''}`);
+      s = act(s, 0, a).state;
+    }
+    // Single properties first, the cheapest of them first; a complete colour and its houses last.
+    expect(advice).toEqual(['mortgage 12', 'mortgage 5', 'sell 6', 'sell 8', 'sell 9', 'mortgage 6', 'mortgage 8', 'mortgage 9']);
+    expect(s.players[0]!.cash - before).toBe(all);
+  });
   it('stops a debtor giving things away', () => {
     const s = roll(doomed(), [1, 2]).state;
-    expect(() => act(s, 0, { t: 'offer', to: 2, give: { cash: 0, spaces: [5], cards: 0 }, want: { cash: 0, spaces: [], cards: 0 } })).toThrow();
+    expect(() => act(s, 0, { t: 'offer', to: 2, give: side(0, [5]), want: side() })).toThrow();
     expect(danger(s, 0)).toBe('critical');
   });
   it('lets a player resign at any time, even while leading an auction', () => {
@@ -338,16 +400,134 @@ describe('cards', () => {
   });
 });
 
+describe('Rent Pardon', () => {
+  // Seat 0 holds the card from Chance and stands three spaces before Illinois Avenue, which seat 1 owns.
+  const holder = (rules: Partial<Rules> = {}, patch: Partial<GameState['players'][number]> = {}, houses = 0) => {
+    const s = put(grant(match({ pardonCards: true, ...rules }), 1, houses ? [21, 23, 24] : [24], houses), 0, { pos: 21, pardons: ['chance'], ...patch });
+    s.decks.chance.fresh = s.decks.chance.fresh.filter((i) => i !== 16);
+    return s;
+  };
+  const asked = (...x: Parameters<typeof holder>) => roll(holder(...x), [1, 2]).state;
+  it('is kept by whoever draws it', () => {
+    const s = put(match({ pardonCards: true }), 0, { pos: 30 });
+    s.decks.fund = { fresh: [16], used: [] };
+    const r = roll(s, [1, 2]);
+    expect(r.events).toContainEqual({ t: 'card', p: 0, deck: 'fund', text: FUND[16]!.text, kept: true });
+    expect([r.state.players[0]!.pardons, r.state.decks.fund]).toEqual([['fund'], { fresh: [], used: [] }]);
+  });
+  it('asks before the rent is paid, and then makes it free', () => {
+    const s = asked();
+    expect([prompt(s), s.rent, s.players[0]!.cash]).toEqual([{ k: 'rent', p: 0 }, { from: 0, to: 1, amount: 20, space: 24 }, 1500]);
+    for (const [p, a] of [[0, 'end'], [0, 'roll'], [1, 'pardon'], [1, 'payRent']] as const) expect(() => act(s, p, { t: a })).toThrow();
+    const r = act(s, 0, { t: 'pardon' });
+    expect(r.events).toEqual([{ t: 'pardon', p: 0, to: 1, space: 24, amount: 20 }]);
+    expect(r.state.players.map((p) => [p.cash, p.pardons])).toEqual([[1500, []], [1500, []], [1500, []]]);
+    expect([r.state.rent, r.state.decks.chance.used, prompt(r.state)]).toEqual([null, [16], { k: 'end', p: 0 }]);
+    expect(() => act(r.state, 0, { t: 'pardon' })).toThrow();
+  });
+  it('can be saved for later by paying', () => {
+    const r = act(asked(), 0, { t: 'payRent' });
+    expect(pays(r.events, 'rent')).toEqual([{ t: 'pay', from: 0, to: 1, amount: 20, why: 'rent', space: 24 }]);
+    expect([r.state.players[0]!.pardons, r.state.own[24]!.earned]).toEqual([['chance'], 20]);
+    // Paying more than they have is a debt like any other.
+    expect(prompt(act(asked({}, { cash: 5 }), 0, { t: 'payRent' }).state)).toEqual({ k: 'debt', p: 0 });
+  });
+  it('keeps the extra roll for doubles', () => {
+    const s = act(roll(holder({}, { pos: 20 }), [2, 2]).state, 0, { t: 'pardon' }).state;
+    expect(prompt(s)).toEqual({ k: 'roll', p: 0 });
+  });
+  it('covers whatever the rent is, also after a card', () => {
+    const s = holder({}, { pos: 4 });
+    s.decks.chance = { fresh: [5], used: [] };
+    s.own[15] = { owner: 1, houses: 0, mortgaged: false, earned: 0 };
+    expect(roll(s, [1, 2]).state.rent).toMatchObject({ amount: 50, space: 15 });
+    expect(asked({}, {}, 5).rent!.amount).toBe(1100);
+  });
+  it('is not asked for when nothing is due', () => {
+    const quiet = (f: (s: GameState) => void, rules = {}) => {
+      const s = holder(rules);
+      f(s);
+      const r = roll(s, [1, 2]).state;
+      expect([prompt(r).k, r.rent, r.players[0]!.pardons]).toEqual(['end', null, ['chance']]);
+    };
+    quiet((s) => { s.own[24]!.owner = 0; });
+    quiet((s) => { s.own[24]!.mortgaged = true; });
+    quiet((s) => { s.players[1]!.jailed = true; }, { jailRent: false });
+  });
+  it('on the clock: pays while there is cash for it, else uses the card', () => {
+    const late = (s: GameState) => act(s, REFEREE, { t: 'timeout' }, 90_000).state.players[0]!;
+    expect(late(asked())).toMatchObject({ cash: 1480, pardons: ['chance'] });
+    expect(late(asked({}, { cash: 5 }))).toMatchObject({ cash: 5, pardons: [], out: null });
+  });
+  it('changes hands in a trade, but not while its own rent is open', () => {
+    const offer = { t: 'offer', to: 1, give: side(0, [], 0, 1), want: side(60) } as const;
+    let s = act(holder(), 0, offer).state;
+    expect(() => act(s, 0, { ...offer, give: side(0, [], 0, 2) })).toThrow(/that many Rent Pardon/);
+    const open = roll(s, [1, 2]).state;
+    expect(open.trades).toHaveLength(1);
+    expect(() => act(open, 1, { t: 'accept', id: 1 })).toThrow(/settle the rent first/);
+    expect(act(act(open, 0, { t: 'payRent' }).state, 1, { t: 'accept', id: 1 }).state.players[1]!.pardons).toEqual(['chance']);
+    s = act(s, 1, { t: 'accept', id: 1 }).state;
+    expect(s.players.map((p) => p.pardons)).toEqual([[], ['chance'], []]);
+    expect(prompt(roll(s, [1, 2]).state).k).toBe('end'); // paid: the card is no longer theirs
+  });
+  it('goes to the creditor, or back under its deck', () => {
+    const broke = act(asked({}, { cash: 5 }), 0, { t: 'payRent' }).state;
+    expect(act(broke, 0, { t: 'bankrupt' }).state.players.map((p) => p.pardons)).toEqual([[], ['chance'], []]);
+    const left = act(asked(), 0, { t: 'resign' }).state;
+    expect([left.rent, left.decks.chance.used, prompt(left)]).toEqual([null, [16], { k: 'roll', p: 1 }]);
+  });
+  it('is not needed when the owner leaves first', () => {
+    const s = act(asked({ auctions: false }), 1, { t: 'resign' }).state;
+    expect([s.rent, s.players[0]!.pardons, prompt(s)]).toEqual([null, ['chance'], { k: 'end', p: 0 }]);
+  });
+  it('comes before the auctions of someone who leaves meanwhile', () => {
+    const s = act(grant(asked(), 2, [5]), 2, { t: 'resign' }).state;
+    expect([prompt(s).k, s.queue]).toEqual(['rent', [5]]);
+    expect(act(s, 0, { t: 'pardon' }).state.auction?.space).toBe(5);
+  });
+  it('is saved by bots for a rent that hurts', () => {
+    expect(decide(asked(), 0, newMind())).toEqual({ t: 'payRent' });
+    expect(decide(asked({}, { cash: 60 }), 0, newMind())).toEqual({ t: 'pardon' });
+    expect(decide(asked({}, {}, 3), 0, newMind())).toEqual({ t: 'pardon' });
+    // An offer from someone with a rent to settle is answered afterwards, not turned down.
+    const s = roll(act(holder(), 0, { t: 'offer', to: 1, give: side(200), want: side(0, [24]) }).state, [1, 2]).state;
+    expect([decide(s, 1, newMind()), decide(act(s, 0, { t: 'payRent' }).state, 1, newMind())]).toEqual([null, { t: 'reject', id: 1 }]);
+  });
+});
+
 describe('settings', () => {
   it('cleans whatever arrives', () => {
     const r = cleanRules({ startCash: 1e9, jailTries: -4, rent: 'no', win: 'cheat', names: { 1: '  Delhi\u0000 ', 2: 'x', 99: 'y' }, chanceDeck: [{ text: '<b>', fx: { k: 'cash', n: 1e9 } }, null] });
     expect(r).toMatchObject({ startCash: 10000, jailTries: 1, rent: true, win: 'last', names: { 1: 'Delhi' } });
     expect(r.chanceDeck).toEqual([{ text: '<b>', fx: { k: 'cash', n: 1000 } }, { text: 'A quiet day.', fx: { k: 'cash', n: 0 } }]);
     expect(cleanRules(null)).toEqual(presetRules('fair'));
+    expect(cleanRules({ board: 'atlantis' }).board).toBe('world');
+  });
+  it('keeps the names the host gave, and drops those the board already has', () => {
+    const long = 'A very long name for one small street';
+    expect(cleanRules({ board: 'london', names: { 37: 'Park Place', 39: 'Mayfair', 1: long } }).names).toEqual({ 1: long.slice(0, NAME_LENGTH), 37: 'Park Place' });
   });
   it('knows its presets', () => {
     for (const id of ['fair', 'classic', 'short', 'long'] as const) expect(presetOf(presetRules(id))).toBe(id);
     expect(presetOf({ ...CLASSIC, startCash: 1550 })).toBeNull();
+    // Another board or currency is a matter of taste, not of rules.
+    expect(presetOf({ ...presetRules('short'), board: 'london', currency: '\u00a3' })).toBe('short');
+  });
+  it('names the preset a host started from, and what is different', () => {
+    expect(closestPreset({ ...presetRules('long'), board: 'world' })).toEqual({ id: 'long', changed: [] });
+    const { id, changed } = closestPreset({ ...presetRules('short'), turnSeconds: 0, fairStart: false });
+    expect([id, changed.map((d) => d.label)]).toEqual(['short', ['Fair Start bonus', 'Time per decision']]);
+  });
+  it('opens a match kept by an older version', () => {
+    const now = act(grant(match({ board: 'us' }), 1, [3]), 0, { t: 'offer', to: 1, give: side(100), want: side(0, [3]) }).state;
+    // Without what has been added since: the choice of board, and Rent Pardon cards. There was only the US board then.
+    const old = JSON.parse(JSON.stringify(now, (k, v: unknown) => (['board', 'pardonCards', 'pardons', 'rent'].includes(k) && typeof v !== 'boolean' ? undefined : v))) as GameState;
+    delete (old.rules as Partial<Rules>).pardonCards;
+    expect([old.rules.board, old.players[0]!.pardons, old.trades[0]!.give.pardons, 'rent' in old]).toEqual([undefined, undefined, undefined, false]);
+    const s = upgradeMatch(old);
+    expect(spaceName(s.rules, 39)).toBe('Boardwalk');
+    expect(hashState(s)).toBe(hashState(now));
   });
 });
 

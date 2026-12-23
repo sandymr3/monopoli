@@ -5,7 +5,7 @@
 import { BOARD, GROUPS, groupSpaces, OWNABLE, siblings, STATIONS, UTILITIES } from './board.ts';
 import { active, prompt, type Action, type GameState, type Side, type Trade } from './state.ts';
 import {
-  buildCost, minBid, owned, ownerOf, ownsGroup, priceOf, rentFor, transferFee, unmortgageCost, whyNotBid, whyNotBuild, whyNotMortgage, whyNotSell, whyNotTrade, whyNotUnmortgage,
+  buildCost, minBid, owned, ownerOf, ownsGroup, priceOf, rentFor, transferFee, unmortgageCost, whyNotBid, whyNotBuild, whyNotMortgage, whyNotSell, whyNotTrade, whyNotUnmortgage, worstRent,
 } from './query.ts';
 
 /** What a bot remembers between decisions. Losing it is harmless. */
@@ -41,7 +41,8 @@ const after = (s: GameState, t: Pick<Trade, 'from' | 'to' | 'give' | 'want'>): O
 /** How much better off `who` would be after a trade, in money. */
 export function tradeGain(s: GameState, t: Pick<Trade, 'from' | 'to' | 'give' | 'want'>, who: number): number {
   const [out, inn] = who === t.from ? [t.give, t.want] : [t.want, t.give];
-  return holdings(s, who, after(s, t)) - holdings(s, who, (i) => ownerOf(s, i)) + inn.cash - out.cash + (inn.cards - out.cards) * 40 - transferFee(s, inn.spaces);
+  const pardons = inn.pardons - out.pardons;
+  return holdings(s, who, after(s, t)) - holdings(s, who, (i) => ownerOf(s, i)) + inn.cash - out.cash + (inn.cards - out.cards) * 40 + (pardons && pardons * pardonValue(s, who)) - transferFee(s, inn.spaces);
 }
 
 /** A bot agrees when it gains, and doesn't hand the other side a far bigger prize. */
@@ -52,11 +53,10 @@ const agrees = (s: GameState, t: Pick<Trade, 'from' | 'to' | 'give' | 'want'>, w
 };
 
 /** Cash to keep back: enough for a likely bad landing, more once others have built. */
-function reserve(s: GameState, p: number): number {
-  const rents = OWNABLE.filter((i) => ownerOf(s, i) !== null && ownerOf(s, i) !== p).map((i) => rentFor(s, i, { dice: 7 }));
-  const worst = Math.max(0, ...rents);
-  return Math.min(500, Math.max(60, worst * 0.6));
-}
+const reserve = (s: GameState, p: number): number => Math.min(500, Math.max(60, worstRent(s, p) * 0.6));
+
+/** A Rent Pardon is worth part of the worst rent, since they may never land there. */
+const pardonValue = (s: GameState, p: number): number => Math.min(300, Math.max(40, worstRent(s, p) * 0.35));
 
 /** The most this bot would pay for a space. */
 function valueTo(s: GameState, p: number, i: number): number {
@@ -70,7 +70,8 @@ function valueTo(s: GameState, p: number, i: number): number {
 
 const top = <T>(list: readonly T[], score: (x: T) => number): T | undefined => list.reduce<T | undefined>((a, b) => (a === undefined || score(b) > score(a) ? b : a), undefined);
 
-function raise(s: GameState, p: number): Action {
+/** The next thing to give up to raise cash, the least painful first: bots do it, and people are advised to. */
+export function raiseNext(s: GameState, p: number): Action {
   const mine = owned(s, p);
   const inSet = (i: number) => BOARD[i]!.group !== null && ownsGroup(s, p, BOARD[i]!.group!);
   const canMortgage = mine.filter((i) => !whyNotMortgage(s, p, i));
@@ -110,7 +111,7 @@ function proposal(s: GameState, p: number, mind: BotMind): Action | null {
     // A person gets one offer at a time, and a rest before the same request comes back.
     if (!s.players[to]!.bot && (s.trades.some((t) => t.to === to) || s.round - (mind.asked.get(`${p}.${x}`) ?? -ASK_AGAIN) < ASK_AGAIN)) continue;
     for (const y of [null, ...mine.filter((i) => BOARD[i]!.group !== g)]) {
-      const t = { from: p, to, give: { cash: 0, spaces: y === null ? [] : [y], cards: 0 }, want: { cash: 0, spaces: [x], cards: 0 } };
+      const t = { from: p, to, give: { cash: 0, spaces: y === null ? [] : [y], cards: 0, pardons: 0 }, want: { cash: 0, spaces: [x], cards: 0, pardons: 0 } };
       // Add just enough cash (or ask for some) to make it fair to them.
       const theirs = tradeGain(s, t, to);
       const ours = tradeGain(s, t, p);
@@ -143,13 +144,19 @@ export function decide(s: GameState, p: number, mind: BotMind): Action | null {
     const amount = min + Math.max(0, jump);
     return limit >= min && !whyNotBid(s, p, amount) ? { t: 'bid', amount } : { t: 'pass' };
   }
-  const offer = s.trades.find((t) => t.to === p);
+  // Whoever has a rent to settle can't trade until they have, so an offer to or from them can wait.
+  const offer = s.trades.find((t) => t.to === p && s.rent?.from !== p && s.rent?.from !== t.from);
   if (offer) return agrees(s, offer, p) && !whyNotTrade(s, offer) ? { t: 'accept', id: offer.id } : { t: 'reject', id: offer.id };
   if (q.p !== p) return null;
   const keep = reserve(s, p);
   switch (q.k) {
     case 'debt':
-      return raise(s, p);
+      return raiseNext(s, p);
+    case 'rent': {
+      // Saved for a heavy rent, unless this one would leave them with next to nothing.
+      const { amount } = s.rent!;
+      return me.cash - amount < 50 || amount >= Math.max(60, worstRent(s, p) / 2) ? { t: 'pardon' } : { t: 'payRent' };
+    }
     case 'buy': {
       const price = priceOf(s, s.buy!);
       const prized = valueTo(s, p, s.buy!) > price * 1.6;

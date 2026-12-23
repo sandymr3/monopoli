@@ -104,7 +104,7 @@ async function show(e: GameEvent, final: GameState): Promise<void> {
   const name = (p: number) => final.players[p]!.name;
   switch (e.t) {
     case 'begin':
-      patch((s) => { s.begun = true; s.order = e.order; });
+      patch((s) => { s.begun = true; s.order = e.order; s.turn.p = e.order[0]!; });
       sfx.event();
       return banner({ k: 'order', order: e.order }, ms);
     case 'deal':
@@ -212,6 +212,11 @@ async function show(e: GameEvent, final: GameState): Promise<void> {
     case 'free':
       patch((s) => { s.players[e.p]!.jailed = false; });
       return sleep(ms);
+    case 'pardon':
+      patch((s) => { s.players[e.p]!.pardons.shift(); });
+      sfx.pardon();
+      suggest(`${name(e.p)} pays no rent`, e.p === seat ? [4, 9, 8] : e.to === seat ? [6, 3, 5] : [5, 7, 0]);
+      return banner({ k: 'pardon', p: e.p, to: e.to, space: e.space, amount: e.amount }, ms);
     case 'trade':
       patch((s) => { s.trades = final.trades; });
       if (e.what === 'done') sfx.buy();

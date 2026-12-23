@@ -1,31 +1,35 @@
-import { Activity, ArrowLeftRight, BookOpen, Building2, ChevronDown, Eye, LogOut, MessageCircle, MoreHorizontal, ScrollText, Settings2, ShieldCheck, Sparkles, Timer, UsersRound, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import { Activity, Building2, ChevronDown, Eye, Handshake, MessageCircle, ScrollText, ShieldCheck, Sparkles, Timer, UsersRound, Volume2, VolumeX, WifiOff } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { DECK_NAMES, prompt, type GameState } from '@meridian/game';
+import { BOARD, BOARDS, DECK_NAMES, JAIL, prompt, spaceName, type GameState } from '@meridian/game';
 import { formatRoomCode } from '@meridian/net';
-import { Globe, Mark } from '../art/Globe.tsx';
-import { Landmark } from '../art/Landmark.tsx';
+import { Emblem, Mark } from '../art/Emblem.tsx';
+import { Icon, SpaceIcon } from '../art/SpaceIcon.tsx';
 import { mixer } from '../audio/mixer.ts';
 import { TITLE } from '../brand.ts';
-import { clockTime, money } from '../lib/format.ts';
+import { clockTime, cx, money } from '../lib/format.ts';
 import { EVENT_TEXT } from '../lib/describe.ts';
+import { roomLink } from '../net/connect.ts';
 import { useGame } from '../store/game.ts';
-import { openDialog, useUi, type DialogState } from '../store/ui.ts';
+import { openDialog, useUi } from '../store/ui.ts';
 import { Board, ZoomBoard } from './Board.tsx';
 import { ChatPanel, ReactionBar } from './Chat.tsx';
 import { Dialog } from './Dialog.tsx';
 import { Dice } from './Dice.tsx';
-import { useMedia, useSound } from './hooks.ts';
-import { Centrepiece, Flights, OfferAlert } from './Overlays.tsx';
+import { useLayout, useMedia, useSound } from './hooks.ts';
+import { HELP, ItemButton, leaveItem, MenuButton, OPTIONS, THEME, type MenuItem } from './Menu.tsx';
+import { Centrepiece, Flights, OfferAlert, OfferNotice } from './Overlays.tsx';
+import { CopyButton, Thumb } from './bits.tsx';
+import { rentNow } from './Deed.tsx';
 import { Players, PlayerStrip } from './Players.tsx';
-import { Assets, Feed, MyPosition, Offers, offersTo, SideTabs } from './Side.tsx';
+import { Feed, MyPosition, Offers, offersTo, SideTabs } from './Side.tsx';
 import { Stage } from './Stage.tsx';
 
 export function Match() {
   const s = useGame((g) => g.shown)!;
   const seat = useGame((g) => g.table?.seat ?? null);
   const over = useGame((g) => !!g.live?.over && !g.busy);
-  const wide = useMedia('(min-width: 1200px)');
-  const mid = useMedia('(min-width: 900px)');
+  const layout = useLayout();
+  const cards = useMedia('(min-aspect-ratio: 7/4)') && s.players.length <= 4;
   useTitle();
   // Shown once by itself; after that, from the button.
   useEffect(() => {
@@ -33,59 +37,116 @@ export function Match() {
     const id = setTimeout(() => openDialog({ k: 'summary' }), 900);
     return () => clearTimeout(id);
   }, [over]);
-  const side = <>{seat !== null && <MyPosition s={s} seat={seat} />}<SideTabs s={s} seat={seat} /></>;
+  const mine = seat !== null && <MyPosition s={s} seat={seat} />;
   return (
-    <div className="table-top flex h-dvh flex-col overflow-hidden">
-      <TopBar s={s} compact={!mid} />
-      <HostNotice />
-      {wide ? (
-        <div className="grid min-h-0 flex-1 grid-cols-[clamp(17.5rem,19vw,23rem)_minmax(0,1fr)_clamp(20rem,21vw,26rem)] gap-4 px-3 pb-2">
-          <div className="min-h-0 overflow-y-auto pr-0.5"><Players s={s} /></div>
-          <Middle s={s} stage />
-          <div className="flex min-h-0 flex-col gap-3">{side}</div>
-        </div>
-      ) : mid ? (
-        <>
-          <PlayerStrip s={s} />
-          <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_18.5rem] gap-3 px-3 pb-2"><Middle s={s} stage /><div className="flex min-h-0 flex-col gap-3">{side}</div></div>
-        </>
-      ) : (
-        <>
-          <PlayerStrip s={s} />
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <div className="mx-auto w-full max-w-[min(100%,calc(100dvh-20rem))] min-[600px]:px-3"><ZoomBoard><Board s={s}><Centre s={s} /></Board></ZoomBoard></div>
-            <div className="mx-auto max-w-xl px-2 pt-2 pb-3"><Stage /><ReactionBar className="mt-2 justify-center" /></div>
+    <div className="table-top h-dvh overflow-hidden" data-layout={layout}>
+      {layout === 'three' ? (
+        <div className="grid h-full grid-cols-[clamp(17.5rem,19vw,23rem)_minmax(0,1fr)_clamp(20rem,21vw,26rem)] gap-4 px-3 py-2">
+          <div className="flex min-h-0 flex-col gap-2">
+            <Brand s={s} />
+            <Notices s={s} seat={seat} />
+            <div className="min-h-0 overflow-y-auto"><Players s={s} /></div>
+            <Chat docked />
           </div>
-        </>
+          <Middle s={s} />
+          <div className="flex min-h-0 flex-col gap-2.5">
+            <div className="@container flex h-11 flex-none items-center"><Buttons open /></div>
+            {mine}
+            <SideTabs s={s} seat={seat} />
+            <ReactionBar className="flex-none" />
+          </div>
+        </div>
+      ) : layout === 'two' ? (
+        <div className="grid h-full grid-cols-[min(100dvh_-_16px,100vw_-_20rem)_minmax(0,1fr)] gap-3 px-3 py-2">
+          <Middle s={s} />
+          <div className="flex min-h-0 flex-col gap-2">
+            <Bar s={s} />
+            <div className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto">
+              <Notices s={s} seat={seat} />
+              {cards ? <Players s={s} pairs /> : <PlayerStrip s={s} wrap />}
+              {mine}
+              <SideTabs s={s} seat={seat} className="min-h-52" />
+            </div>
+            <div className="relative flex flex-none flex-wrap gap-x-3 gap-y-1.5"><Chat /><ReactionBar className="min-w-60 flex-[1.4]" /></div>
+          </div>
+        </div>
+      ) : layout === 'side' ? (
+        <div className="grid h-full gap-2 pt-1 pr-[max(4px,env(safe-area-inset-right))] pl-[max(4px,env(safe-area-inset-left))]" style={{ gridTemplateColumns: 'min(100dvh - 8px - env(safe-area-inset-bottom), 100vw - 19rem - env(safe-area-inset-left) - env(safe-area-inset-right)) minmax(0, 1fr)' }}>
+          <div className="self-center"><SmallBoard s={s} /></div>
+          <div className="flex min-h-0 flex-col">
+            <Bar s={s} offers />
+            <Notices s={s} seat={seat} />
+            <PlayerStrip s={s} />
+            <div className="min-h-0 flex-1 overflow-y-auto pr-1 pb-2"><Stage /><ReactionBar className="mt-1.5" /></div>
+            <PhoneNav s={s} seat={seat} />
+          </div>
+        </div>
+      ) : (
+        <div className="flex h-full flex-col">
+          <Bar s={s} offers className="px-3" />
+          <Notices s={s} seat={seat} />
+          <PlayerStrip s={s} />
+          {layout === 'tall' ? (
+            <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_auto] px-1"><Middle s={s} /><ReactionBar className="py-1" /></div>
+          ) : (
+            <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className="mx-auto w-full max-w-[min(100%,calc(100dvh-20rem))]"><SmallBoard s={s} /></div>
+              {/* It keeps to the foot of the screen when there is no room for all of it under the board, so its buttons are always in view. */}
+              <div className="sticky bottom-0 z-20 mx-auto max-w-xl px-2 py-2"><Stage /></div>
+              <ReactionBar className="mx-auto max-w-xl px-2 pb-3" />
+            </div>
+          )}
+          <PhoneNav s={s} seat={seat} />
+        </div>
       )}
-      {mid ? <BottomBar s={s} /> : <MobileNav s={s} seat={seat} />}
-      <OfferAlert />
+      {(layout === 'three' || layout === 'two') && <OfferAlert />}
       <Flights />
     </div>
   );
 }
 
-/** The board as large as the space allows, always square. */
-function Middle({ s, stage }: { s: GameState; stage: boolean }) {
+/** The board as large as the space allows, always square, with the decision in its middle. */
+function Middle({ s }: { s: GameState }) {
   return (
     <div className="grid min-h-0 place-items-center" style={{ containerType: 'size' }}>
-      <div style={{ width: 'min(100cqw - 8px, 100cqh - 8px)' }}><Board s={s}><Centre s={s} stage={stage} /></Board></div>
+      <div style={{ width: 'min(100cqw - 8px, 100cqh - 8px)' }}><Board s={s}><Centre s={s} stage /></Board></div>
     </div>
   );
 }
+/** One that can be zoomed, with the decision outside it. */
+const SmallBoard = ({ s }: { s: GameState }) => <ZoomBoard><Board s={s}><Centre s={s} /></Board></ZoomBoard>;
 
+/** The middle of the board: the game's sign between the two decks, the dice, and what to decide now. */
 function Centre({ s, stage }: { s: GameState; stage?: boolean }) {
   return (
     <>
-      <Globe className="globe" />
-      <span className="deck" style={{ background: 'linear-gradient(135deg,#d47a2a,#b3561a)', top: '4.5%', left: '4%', rotate: '-7deg' }} aria-hidden><span><Landmark i={7} />{DECK_NAMES.chance}</span></span>
-      <span className="deck" style={{ background: 'linear-gradient(135deg,#33659f,#1d4372)', top: '4.5%', right: '4.8%', rotate: '6deg' }} aria-hidden><span><Landmark i={2} />{DECK_NAMES.fund}</span></span>
-      <span className="absolute left-1/2 -translate-x-1/2" style={{ top: stage ? '9%' : '30%' }} data-purse="bank"><span className="wordmark uppercase" aria-hidden>{TITLE}</span></span>
-      <div className="absolute left-1/2 -translate-x-1/2" style={{ top: stage ? '32.5%' : '50%' }}><Dice /></div>
-      {s.rules.parkingReward && <p className="num absolute left-1/2 -translate-x-1/2 rounded-full border border-[#b08a1c] bg-[#fffaf0] font-display font-semibold text-[#5c4707]" style={{ top: '7%', fontSize: '1.5cqw', padding: '.5cqw 1.4cqw' }} title="Free Parking jackpot">Jackpot {money(s.pot, s.rules)}</p>}
-      {stage && <div className="absolute inset-x-0 bottom-[3%] mx-auto w-[min(94%,29rem)]"><Stage /></div>}
+      <span className="deck" style={{ '--tone': 'var(--chance)', left: '4.4cqw' } as React.CSSProperties} aria-hidden><Icon name="chance" />{DECK_NAMES.chance}</span>
+      <span className="deck" style={{ '--tone': 'var(--chest)', right: '4.4cqw' } as React.CSSProperties} aria-hidden><Icon name="fund" />{DECK_NAMES.fund}</span>
+      <div className="sign" data-purse="bank" aria-hidden><Emblem board={s.rules.board} /><span className="wordmark">{TITLE}</span><small>{BOARDS[s.rules.board].name}</small></div>
+      <div className="dice-spot"><Dice /></div>
+      {s.rules.parkingReward && <p className="jackpot num">Free Parking jackpot {money(s.pot, s.rules)}</p>}
+      {stage ? <div className="absolute inset-x-0 bottom-[4.6%] mx-auto w-[min(90%,29rem)]"><Stage onBoard /></div> : <Here s={s} />}
       <Centrepiece />
     </>
+  );
+}
+
+/** A small board has no room for names, so it names the space that matters now in its middle. */
+function Here({ s }: { s: GameState }) {
+  const seat = useGame((g) => g.table?.seat ?? null);
+  const dest = useGame((g) => g.dest);
+  const i = dest ?? s.auction?.space ?? s.buy ?? s.players[s.turn.p]!.pos;
+  const o = s.own[i];
+  const { price, group } = BOARD[i]!;
+  const region = group && BOARDS[s.rules.board].regions?.[group];
+  return (
+    <button type="button" className="here" onClick={() => openDialog({ k: 'space', space: i })}>
+      {price > 0 ? <Thumb i={i} rules={s.rules} /> : <SpaceIcon i={i} board={s.rules.board} className="size-7 flex-none text-soft" />}
+      <span className="min-w-0">
+        <b className="here-name font-display leading-tight font-semibold">{i === JAIL && !s.players[s.turn.p]!.jailed && 'Just visiting '}{spaceName(s.rules, i)}{region && <span className="here-region font-sans text-[13px] font-normal text-soft"> {region}</span>}</b>
+        {price > 0 && <span className="num block truncate text-[13px] leading-tight text-soft">{o ? `${o.owner === seat ? 'Yours' : s.players[o.owner]!.name}, ${o.mortgaged ? 'mortgaged' : `rent ${rentNow(s, i)}`}` : `For sale, ${money(price, s.rules)}`}</span>}
+      </span>
+    </button>
   );
 }
 
@@ -99,105 +160,128 @@ function useTitle() {
   }, [mine]);
 }
 
-function HostNotice() {
+/** What stays true for a while, in words: an event, only watching, a host who has gone quiet. */
+function Notices({ s, seat }: { s: GameState; seat: number | null }) {
   useGame((g) => g.pulse);
   const quiet = useGame((g) => g.table?.hostQuiet ?? false);
-  if (!quiet) return null;
-  return <p className="flex items-center justify-center gap-2 bg-gold/15 px-3 py-1.5 text-[13px] text-goldlit" role="status"><WifiOff className="size-4" />The host has gone quiet. Another player will take over in a moment.</p>;
+  const say = (icon: ReactNode, text: string) => <p className="flex flex-none items-center gap-2 bg-highlight/15 px-3 py-1.5 text-[13px] leading-snug text-note [&_svg]:size-4 [&_svg]:flex-none rounded-lg" role="status">{icon}{text}</p>;
+  return (
+    <>
+      {quiet && say(<WifiOff />, 'The host has gone quiet. Another player will take over in a moment.')}
+      {s.event && say(<Sparkles />, `${EVENT_TEXT[s.event.kind].title}: ${EVENT_TEXT[s.event.kind].text}`)}
+      {seat === null && say(<Eye />, 'You are watching this match.')}
+    </>
+  );
 }
 
-const MENU: { d: DialogState; name: string; icon: ReactNode }[] = [
-  { d: { k: 'rules' }, name: 'Rules of this match', icon: <ScrollText /> },
-  { d: { k: 'proofs' }, name: 'Check the dice', icon: <ShieldCheck /> },
-  { d: { k: 'help' }, name: 'How to play', icon: <BookOpen /> },
-  { d: { k: 'prefs' }, name: 'Options', icon: <Settings2 /> },
-];
-function Clock({ s }: { s: GameState }) {
+function Round({ s }: { s: GameState }) {
   useGame((g) => g.pulse);
   const table = useGame((g) => g.table);
   const now = s.over ? s.now : (table?.now() ?? 0);
   const cap = s.rules.maxMinutes * 60_000;
-  return <span className="num inline-flex items-center gap-1.5 text-[13px] text-fog" title={cap ? 'Time left' : 'Time played'}><Timer className="size-4 text-mist" />{clockTime(cap ? cap - now : now)}</span>;
+  return (
+    <p className="num flex min-w-0 items-center gap-3 text-[14px] whitespace-nowrap text-soft">
+      <span>Round {Math.max(1, s.round)}{s.rules.maxTurns > 0 && ` of ${s.rules.maxTurns}`}</span>
+      <span className="inline-flex items-center gap-1.5" title={cap ? 'Time left' : 'Time played'}><Timer className="size-4 text-faint" aria-hidden />{clockTime(cap ? cap - now : now)}{cap > 0 && ' left'}</span>
+    </p>
+  );
 }
-function TopBar({ s, compact }: { s: GameState; compact: boolean }) {
+
+const RULES: MenuItem = { d: { k: 'rules' }, name: 'Rules of this match', about: 'What the host chose, and what differs from the classic rules', icon: <ScrollText /> };
+const PROOFS: MenuItem = { d: { k: 'proofs' }, name: 'Check the dice', about: 'See that every roll and card was fair', icon: <ShieldCheck /> };
+
+/** `open`: help and the theme are always shown beside the menu; otherwise only where they fit. */
+function Buttons({ open }: { open?: boolean }) {
   const code = useGame((g) => g.code);
   const solo = useGame((g) => g.solo);
-  const seat = useGame((g) => g.table?.seat ?? null);
   const sound = useSound();
-  const [more, setMore] = useState(false);
+  const label = sound.muted ? 'Turn sound on' : 'Mute sound';
   return (
-    <header className="flex h-12 flex-none items-center gap-3 px-3">
-      <Mark className="text-gold" size="1.6rem" />
-      <h1 className="font-display text-[17px] font-semibold max-[1000px]:sr-only">{TITLE}</h1>
-      {!solo && <span className="num font-display text-[14px] tracking-wide text-fog" title="Room code">{formatRoomCode(code)}</span>}
-      <span className="text-[13px] text-fog">Round {Math.max(1, s.round)}{s.rules.maxTurns > 0 && ` of ${s.rules.maxTurns}`}</span>
-      <Clock s={s} />
-      {s.event && <span className="chip bg-gold/18 text-goldlit" title={EVENT_TEXT[s.event.kind].text}><Sparkles />{EVENT_TEXT[s.event.kind].title}</span>}
-      {seat === null && <span className="chip"><Eye />Watching</span>}
-      <div className="ml-auto flex items-center">
-        {!compact && MENU.map((m) => <button key={m.name} type="button" className="icon-btn" aria-label={m.name} title={m.name} onClick={() => openDialog(m.d)}>{m.icon}</button>)}
-        <button type="button" className="icon-btn" aria-label={sound.muted ? 'Turn sound on' : 'Mute sound'} title={sound.muted ? 'Turn sound on' : 'Mute sound'} onClick={() => mixer.set({ muted: !sound.muted })}>{sound.muted ? <VolumeX /> : <Volume2 />}</button>
-        {compact ? <button type="button" className="icon-btn" aria-label="More" onClick={() => setMore(true)}><MoreHorizontal /></button> : <button type="button" className="icon-btn" aria-label="Leave" title="Leave" onClick={() => openDialog({ k: 'leave' })}><LogOut /></button>}
-      </div>
-      {more && (
-        <Dialog id="more" title="Menu" width="22rem" onClose={() => setMore(false)}>
-          <div className="grid gap-1.5">
-            {[...MENU, { d: { k: 'leave' } as DialogState, name: 'Leave the match', icon: <LogOut /> }].map((m) => <button key={m.name} type="button" className="btn btn-line btn-big !justify-start" onClick={() => { setMore(false); openDialog(m.d); }}>{m.icon}{m.name}</button>)}
+    <div className="ml-auto flex flex-none items-center gap-1">
+      <ItemButton item={HELP} className={open ? '@max-[22.5rem]:px-2 @max-[22.5rem]:[&_svg]:hidden' : '@max-[34rem]:hidden'} />
+      <ItemButton item={THEME} className={open ? '@max-[22.5rem]:px-2 @max-[22.5rem]:[&_svg]:hidden' : '@max-[25rem]:hidden'} />
+      <button type="button" className="icon-btn" aria-label={label} title={label} onClick={() => mixer.set({ muted: !sound.muted })}>{sound.muted ? <VolumeX /> : <Volume2 />}</button>
+      <MenuButton items={[HELP, RULES, THEME, OPTIONS, PROOFS, leaveItem('match', solo ? 'It is saved, so you can carry on later' : 'Your seat is kept, so you can come back')]}>
+        {!solo && (
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-raised px-3.5 py-2.5">
+            <p className="text-[13px] text-soft">Room code<b className="num block font-display text-xl leading-tight font-semibold tracking-wide text-ink">{formatRoomCode(code)}</b></p>
+            <CopyButton text={roomLink(code)} label="Copy invite link" />
           </div>
-        </Dialog>
-      )}
+        )}
+      </MenuButton>
+    </div>
+  );
+}
+/** Where the match is at, and the buttons, in one row. With `offers`, a new trade offer is shown there too, on a phone in the place of the clock. */
+function Bar({ s, offers, className = '' }: { s: GameState; offers?: boolean; className?: string }) {
+  return (
+    <header className={cx('group/bar @container flex h-12 flex-none items-center gap-3', className)}>
+      <h1 className="sr-only">{TITLE}</h1>
+      <div className="@max-[34rem]:group-has-data-offer/bar:hidden"><Round s={s} /></div>
+      {offers && <OfferNotice />}
+      <Buttons />
+    </header>
+  );
+}
+function Brand({ s }: { s: GameState }) {
+  const code = useGame((g) => g.code);
+  const solo = useGame((g) => g.solo);
+  return (
+    <header className="flex-none px-1">
+      <div className="flex h-11 items-center gap-2.5">
+        <Mark className="text-accent" size="1.6rem" />
+        <h1 className="text-[17px]">{TITLE}</h1>
+        {!solo && <span className="ml-auto text-[14px] text-soft">Room <b className="num font-display font-semibold tracking-wide text-ink">{formatRoomCode(code)}</b></span>}
+      </div>
+      <Round s={s} />
     </header>
   );
 }
 
-function BottomBar({ s }: { s: GameState }) {
-  const [chat, setChat] = useState(false);
+/** Closed, it is one button with the last message on it. Open, it lies over what is beside it, or is `docked` in the rest of its column. */
+function Chat({ docked }: { docked?: boolean }) {
+  const [open, setOpen] = useState(false);
   const unread = useGame((g) => g.unread);
   const last = useGame((g) => g.chat.findLast((l) => l.pid !== null));
-  const suggest = useGame((g) => g.suggest);
-  const p = s.players[s.turn.p]!;
   return (
-    <footer className="hairline relative flex h-14 flex-none items-center gap-3 border-t bg-abyss/80 px-3">
-      <button type="button" className="btn btn-line min-w-0 max-w-[17.5rem] flex-1 !justify-start" aria-expanded={chat} onClick={() => setChat(!chat)} data-testid="chat-toggle">
-        {chat ? <ChevronDown /> : <MessageCircle />}
-        <span className="min-w-0 truncate">{chat ? 'Close chat' : last ? <><span className="text-mist">{last.name}: </span>{last.text}</> : 'Chat'}</span>
-        {unread > 0 && <span className="ml-auto rounded-full bg-emerald px-2 py-0.5 text-[12px] font-semibold text-abyss">{unread}<span className="sr-only"> unread</span></span>}
+    <div className={!docked ? 'min-w-40 flex-1' : cx('flex flex-col gap-2', open ? 'min-h-72 flex-1' : 'mt-auto flex-none')}>
+      {open && docked && <ChatPanel className="panel flex-1" />}
+      <button type="button" className="btn btn-line w-full !justify-start" aria-expanded={open} onClick={() => setOpen(!open)} data-testid="chat-toggle">
+        {open ? <ChevronDown /> : <MessageCircle />}
+        <span className="min-w-0 truncate">{open ? 'Close chat' : last ? <><span className="text-faint">{last.name}: </span>{last.text}</> : 'Chat'}</span>
+        {unread > 0 && <span className="ml-auto rounded-full bg-accent px-2 py-0.5 text-[13px] font-semibold text-on-accent">{unread}<span className="sr-only"> unread</span></span>}
       </button>
-      {chat && <ChatPanel className="absolute bottom-[calc(100%+8px)] left-3 z-30 h-[min(30rem,70dvh)] w-88 rounded-2xl border border-mist/30 bg-navy shadow-2xl shadow-black/70" />}
-      <ReactionBar className="mx-auto" />
-      <p className="w-[20rem] truncate text-right text-[14px] text-fog max-[1100px]:w-auto max-[1100px]:max-w-52" role="status">{suggest ? suggest.text : s.over ? 'Match over' : s.begun ? <><b className="font-semibold text-paper">{p.name}</b> is playing</> : ''}</p>
-    </footer>
+      {open && !docked && <ChatPanel className="absolute inset-x-0 bottom-[calc(100%+8px)] z-30 h-[min(30rem,70dvh)] rounded-2xl border border-line bg-surface shadow-float" />}
+    </div>
   );
 }
 
-function MobileNav({ s, seat }: { s: GameState; seat: number | null }) {
+function PhoneNav({ s, seat }: { s: GameState; seat: number | null }) {
   const sheet = useUi((u) => u.sheet);
   const unread = useGame((g) => g.unread);
-  const offers = offersTo(s, seat).length;
-  const close = () => useUi.setState({ sheet: null });
-  const items = [
-    { id: 'players', name: 'Players', icon: <UsersRound /> },
-    ...(seat !== null ? ([{ id: 'assets', name: 'Assets', icon: <Building2 /> }, { id: 'trades', name: 'Offers', icon: <ArrowLeftRight />, n: offers }] as const) : []),
-    { id: 'activity', name: 'Activity', icon: <Activity /> },
-    { id: 'chat', name: 'Chat', icon: <MessageCircle />, n: unread },
-  ] as { id: NonNullable<typeof sheet>; name: string; icon: ReactNode; n?: number }[];
+  const show = (id: typeof sheet) => () => useUi.setState({ sheet: id });
+  const items: { name: string; icon: ReactNode; go: () => void; n?: number }[] = [
+    { name: 'Players', icon: <UsersRound />, go: show('players') },
+    ...(seat === null ? [] : [{ name: 'My properties', icon: <Building2 />, go: () => openDialog({ k: 'portfolio', p: seat }) }]),
+    ...(seat === null || !s.rules.trading ? [] : [{ name: 'Trade', icon: <Handshake />, go: show('trades'), n: offersTo(s, seat).length }]),
+    { name: 'Activity', icon: <Activity />, go: show('activity') },
+    { name: 'Chat', icon: <MessageCircle />, go: show('chat'), n: unread },
+  ];
   return (
     <>
-      <nav className="hairline flex flex-none border-t bg-abyss pb-[env(safe-area-inset-bottom)]" aria-label="Panels">
+      <nav className="hairline flex flex-none border-t bg-page pb-[env(safe-area-inset-bottom)]" aria-label="Panels">
         {items.map((x) => (
-          <button key={x.id} type="button" className="relative flex h-14 flex-1 flex-col items-center justify-center gap-0.5 text-[11.5px] text-fog [&_svg]:size-5" onClick={() => useUi.setState({ sheet: x.id })}>
-            {x.icon}{x.name}{!!x.n && <span className="absolute top-1.5 left-1/2 ml-2 rounded-full bg-emerald px-1.5 text-[10.5px] font-semibold text-abyss">{x.n}</span>}
+          <button key={x.name} type="button" className="relative flex h-14 flex-auto flex-col items-center justify-center gap-0.5 px-1 text-[13px] whitespace-nowrap text-soft [&_svg]:size-5" onClick={x.go}>
+            {x.icon}{x.name}{!!x.n && <span className="absolute top-1 left-1/2 ml-2 rounded-full bg-accent px-1.5 text-[13px] leading-snug font-semibold text-on-accent">{x.n}<span className="sr-only"> new</span></span>}
           </button>
         ))}
       </nav>
       {sheet && (
-        <Dialog id={`sheet-${sheet}`} title={items.find((x) => x.id === sheet)?.name ?? ''} onClose={close} bare>
+        <Dialog id={`sheet-${sheet}`} title={{ players: 'Players', activity: 'Activity', trades: 'Trade', chat: 'Chat' }[sheet]} onClose={show(null)} bare>
           {sheet === 'players' ? <div className="px-3 pb-4"><Players s={s} /></div>
             : sheet === 'activity' ? <Feed s={s} className="h-[70dvh]" />
             : sheet === 'chat' ? <ChatPanel untitled className="h-[74dvh]" />
-            : seat === null ? null
-            : sheet === 'assets' ? <div className="flex flex-col gap-3 px-1 pb-4"><div className="px-2"><MyPosition s={s} seat={seat} /></div><Assets s={s} seat={seat} /></div>
-            : <div className="flex flex-col pb-4"><Offers s={s} seat={seat} />{s.rules.trading && !s.over && <button type="button" className="btn btn-main mx-3" onClick={() => openDialog({ k: 'trade' })}><ArrowLeftRight />New trade</button>}</div>}
+            : seat !== null && <div className="flex flex-col gap-1 pb-4"><Offers s={s} seat={seat} />{!s.over && <button type="button" className="btn btn-main mx-3" onClick={() => openDialog({ k: 'trade' })}><Handshake />New trade</button>}</div>}
         </Dialog>
       )}
     </>

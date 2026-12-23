@@ -4,9 +4,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
-  apply, createMatch, deadline, minBid, prompt, REFEREE, rentFor, RULE_DEFS, seatBonus, SEAT_BONUS, simulate, buildCost, CLASSIC, type GameState, type RuleDef, type Rules,
+  apply, BOARD_IDS, createMatch, deadline, minBid, prompt, REFEREE, rentFor, RULE_DEFS, seatBonus, SEAT_BONUS, simulate, spaceName, buildCost, CLASSIC, type GameState, type RuleDef, type Rules,
 } from '../src/index.ts';
-import { act, balanced, grant, has, match, pays, put, roll } from './helpers.ts';
+import { act, balanced, grant, has, match, pays, put, roll, side } from './helpers.ts';
 
 /** Shown or run outside the engine: money format, sounds, and the host's automatic roll (tested in packages/net). */
 const ELSEWHERE = () => {};
@@ -18,6 +18,7 @@ const event = (rules: Partial<Rules>) => {
 };
 
 const CASES: Record<RuleDef['key'], () => void> = {
+  board: () => expect(BOARD_IDS.map((board) => spaceName(match({ board }).rules, 39))).toEqual(['New York', 'New Delhi', 'Boardwalk', 'Mayfair']),
   startCash: () => expect(match({ startCash: 900 }).players[0]!.cash).toBe(900),
   fairStart: () => {
     const s = match({ fairStart: true }, 4);
@@ -90,9 +91,13 @@ const CASES: Record<RuleDef['key'], () => void> = {
   auctionStart: () => expect(minBid(declined({ auctionStart: 60 }))).toBe(60),
   auctionStep: () => expect(minBid(act(declined({ auctionStep: 25 }), 1, { t: 'bid', amount: 10 }).state)).toBe(35),
   auctionSeconds: () => expect(act(declined({ auctionSeconds: 7 }), 1, { t: 'bid', amount: 10 }).state.auction!.deadline).toBe(7000),
-  trading: () => expect(() => act(grant(match({ trading: false }), 1, [3]), 0, { t: 'offer', to: 1, give: { cash: 9, spaces: [], cards: 0 }, want: { cash: 0, spaces: [3], cards: 0 } })).toThrow(/turned off/),
+  trading: () => expect(() => act(grant(match({ trading: false }), 1, [3]), 0, { t: 'offer', to: 1, give: side(9), want: side(0, [3]) })).toThrow(/turned off/),
   rent: () => expect(roll(grant(match({ rent: false }), 1, [3]), [1, 2]).state.players[0]!.cash).toBe(1500),
   setDoubles: () => expect(rentFor(grant(match({ setDoubles: false }), 1, [37, 39]), 39, { dice: 7 })).toBe(50),
+  pardonCards: () => {
+    const decks = (rules: Partial<Rules>) => Object.values(match(rules).decks).map((d) => d.fresh.length);
+    expect([decks({ pardonCards: true }), decks({ pardonCards: false }), decks({ pardonCards: true, rent: false })]).toEqual([[17, 17], [16, 16], [16, 16]]);
+  },
   mortgages: () => expect(() => act(grant(match({ mortgages: false }), 0, [5]), 0, { t: 'mortgage', space: 5 })).toThrow(/turned off/),
   mortgageInterest: () => {
     const s = act(grant(match({ mortgageInterest: 50 }), 0, [5]), 0, { t: 'mortgage', space: 5 }).state;
@@ -101,7 +106,7 @@ const CASES: Record<RuleDef['key'], () => void> = {
   mortgageTransferFee: () => {
     let s = grant(match({ mortgageTransferFee: false }), 1, [5]);
     s.own[5]!.mortgaged = true;
-    s = act(s, 0, { t: 'offer', to: 1, give: { cash: 50, spaces: [], cards: 0 }, want: { cash: 0, spaces: [5], cards: 0 } }).state;
+    s = act(s, 0, { t: 'offer', to: 1, give: side(50), want: side(0, [5]) }).state;
     expect(act(s, 1, { t: 'accept', id: 1 }).state.players[0]!.cash).toBe(1450);
   },
   building: () => expect(() => act(grant(match({ building: false }), 0, [1, 3]), 0, { t: 'build', space: 1 })).toThrow(/turned off/),
