@@ -2,9 +2,15 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { BOARD_IDS } from '@meridian/game';
 import { LOOKS } from '../src/store/prefs.ts';
-import { create, open, playUntil, seatOf, toRoll } from './helpers.ts';
+import { advanced, create, menu, open, playUntil, seatOf, toRoll } from './helpers.ts';
 
-const SIZES = { desktop: [1440, 900], laptop: [1280, 720], tablet: [820, 1180], landscape: [1024, 768], phone: [390, 844], small: [360, 640] } as const;
+/** Windows, and the least the board should measure in each: as much as there is with the decision in view. */
+const SIZES = {
+  desktop: [1440, 900, 770], laptop: [1280, 720, 690], window: [1366, 650, 620], landscape: [1024, 768, 690],
+  tablet: [820, 1180, 790], phone: [390, 844, 370], small: [360, 640, 300], sideways: [844, 390, 365],
+} as const;
+/** The settings of a browser with a window of this size: the small ones are phones, with fingers for a mouse. */
+const device = (width: number, height: number) => ({ viewport: { width, height }, serviceWorkers: 'block' as const, ...(Math.min(width, height) < 600 && { hasTouch: true, isMobile: true }) });
 
 /** Everything once, and then the contrast again in each of the other looks. */
 const axe = async (page: Page, where: string) => {
@@ -24,35 +30,36 @@ const axe = async (page: Page, where: string) => {
   await root.evaluate((el, l) => { el.dataset.theme = l; }, worn);
   expect(found).toEqual([]);
 };
-const fits = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 
-for (const [name, [width, height]] of Object.entries(SIZES)) {
+for (const [name, [width, height, least]] of Object.entries(SIZES)) {
   test(`everything fits on ${name}`, async ({ browser }) => {
-    const ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block' });
+    const ctx = await browser.newContext(device(width, height));
     const page = await open(ctx);
-    await fits(page);
+    const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await fits();
     await create(page);
-    await fits(page);
-    await page.getByRole('button', { name: 'Leave' }).click();
+    await fits();
+    if (width < 640) await menu(page, 'Leave the room');
+    else await page.getByRole('button', { name: 'Leave' }).click();
     await page.getByTestId('leave').getByRole('button', { name: 'Leave' }).click();
     await page.getByRole('button', { name: 'Quick play' }).click();
     await expect(page.getByTestId('board')).toBeVisible();
     const me = await seatOf(page);
     await playUntil([page], (s) => s.round >= 2 && toRoll(s, me));
-    await fits(page);
-    // The board is as big as it can be, and the button to play is on screen without scrolling.
+    await fits();
+    // The board is as big as it can be, and the button to play is on screen without scrolling. So is everyone's cash.
     const board = (await page.getByTestId('board').boundingBox())!;
-    expect(board.width).toBeGreaterThan(Math.min(width * 0.92, height * (width < 900 ? 0.4 : 0.76)));
+    expect(board.width).toBeGreaterThan(least);
     expect(Math.abs(board.width - board.height)).toBeLessThan(2);
-    await expect(page.getByRole('button', { name: /^Roll/ })).toBeInViewport({ ratio: 1 });
+    for (const x of [page.getByRole('button', { name: /^Roll/ }), page.getByRole('button', { name: 'Menu', exact: true }), ...(await page.getByTestId('player').all())]) await expect(x).toBeInViewport({ ratio: 0.99 });
     await ctx.close();
   });
 }
 
 test('every name on every board fits its space, whole and next to its price', async ({ browser }) => {
-  test.setTimeout(90_000);
-  // The last is the narrowest board with names on it: a phone's board has none until it is zoomed.
-  for (const [width, height] of [SIZES.desktop, SIZES.laptop, SIZES.landscape, [595, 900]] as const) {
+  test.setTimeout(120_000);
+  // The last two hold the narrowest boards with names on them: a phone's board has none until it is zoomed.
+  for (const [width, height] of [SIZES.desktop, SIZES.landscape, SIZES.window, [1280, 593], [595, 900]] as const) {
     const ctx = await browser.newContext({ viewport: { width, height }, serviceWorkers: 'block', reducedMotion: 'reduce' });
     const page = await open(ctx);
     await page.getByRole('button', { name: 'Quick play' }).click();
@@ -116,19 +123,88 @@ test('no accessibility problems on the main screens, in any look', async ({ cont
     await expect(page.getByTestId(id)).toHaveCount(0);
   }
   await create(page);
+  await advanced(page);
   await axe(page, 'lobby');
   await page.getByRole('button', { name: 'Add bot' }).click();
   await page.getByRole('button', { name: 'Start match' }).click();
   await playUntil([page], (s) => s.round >= 6 && toRoll(s, s.players.findIndex((p) => !p.bot)));
   await axe(page, 'match');
-  for (const [open, id] of [['Portfolio', 'portfolio'], ['Trade', 'trade'], ['Check the dice', 'proofs'], ['Rules of this match', 'rules']] as const) {
-    await page.getByRole('button', { name: open, exact: true }).first().click();
+  for (const [open, id] of [['My properties', 'portfolio'], ['Trade', 'trade'], ['Menu', 'menu']] as const) {
+    await page.getByRole('button', { name: open, exact: true }).click();
+    await axe(page, id);
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId(id)).toHaveCount(0);
+  }
+  for (const [item, id] of [['Check the dice', 'proofs'], ['Rules of this match', 'rules'], ['How to play', 'help']] as const) {
+    await menu(page, item);
+    if (id === 'help') await page.getByRole('tab', { name: 'What is on the board' }).click();
     await axe(page, id);
     await page.keyboard.press('Escape');
     await expect(page.getByTestId(id)).toHaveCount(0);
   }
   await page.locator('[data-space="1"]').click();
   await axe(page, 'space');
+});
+
+test('a phone has no accessibility problems either, and everything on it can be hit with a finger', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const ctx = await browser.newContext({ ...device(390, 844), reducedMotion: 'reduce' });
+  const page = await open(ctx);
+  /** Every button and field answers 21px from its middle, each way. Spaces on the board don't: it can be zoomed. */
+  const check = async (where: string) => {
+    await axe(page, where);
+    const missed = await page.evaluate(() => {
+      const top = [...document.querySelectorAll('dialog[open]')].at(-1) ?? document;
+      return [...top.querySelectorAll<HTMLElement>('button, a[href], input, select, textarea')].flatMap((el) => {
+        if (el.matches(':disabled, .cell, p a') || !el.checkVisibility()) return [];
+        el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+        // A box to tick answers on the whole of its label.
+        const label = (el as HTMLInputElement).type === 'checkbox' ? el.closest('label') : null;
+        const r = (label ?? el).getBoundingClientRect();
+        const hit = ([dx, dy]: number[]) => {
+          const at = document.elementFromPoint(r.x + r.width / 2 + dx!, r.y + r.height / 2 + dy!);
+          return (label ?? el).contains(at);
+        };
+        return [[-21, 0], [21, 0], [0, -21], [0, 21]].every(hit) ? [] : [`${el.ariaLabel || (label ?? el).textContent || el.id} (${Math.round(r.width)} x ${Math.round(r.height)})`];
+      });
+    });
+    expect(missed, where).toEqual([]);
+  };
+  await check('home');
+  await page.getByRole('button', { name: 'Theme' }).click();
+  await check('theme');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Options' }).click();
+  await check('options');
+  await page.keyboard.press('Escape');
+  await create(page);
+  await check('players');
+  await page.getByRole('button', { name: 'Edit' }).click();
+  await check('seat');
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Add bot' }).click();
+  await page.getByRole('tab', { name: 'Board and rules' }).click();
+  await advanced(page);
+  for (const tab of ['Economy', 'Turns', 'Extras']) {
+    await page.getByRole('tab', { name: tab }).click();
+    await check(`rules, ${tab}`);
+  }
+  await page.getByRole('button', { name: 'Start match' }).click();
+  await playUntil([page], (s) => s.round >= 6 && toRoll(s, s.players.findIndex((p) => !p.bot)));
+  await expect.poll(() => page.evaluate(() => window.game.getState().busy)).toBe(false);
+  await check('match');
+  for (const button of ['Menu', 'Players', 'My properties', 'Trade', 'Activity', 'Chat']) {
+    await page.getByRole('button', { name: button, exact: true }).click();
+    await check(button);
+    if (button === 'Trade') {
+      await page.getByRole('button', { name: 'New trade' }).click();
+      await check('New trade');
+      await page.keyboard.press('Escape');
+    }
+    await page.keyboard.press('Escape');
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+  }
+  await ctx.close();
 });
 
 test('the look follows the device, until a player picks one', async ({ browser }) => {
@@ -165,4 +241,10 @@ test('a dialog closes with Escape and gives focus back', async ({ context }) => 
   await expect(page.getByTestId('help')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(button).toBeFocused();
+  // Also from a dialog that was opened from the menu, which itself is gone by then.
+  await page.getByRole('button', { name: 'Quick play' }).click();
+  await menu(page, 'Options');
+  await expect(page.getByTestId('menu')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Menu', exact: true })).toBeFocused();
 });

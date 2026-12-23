@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type RefCallback } from 'react';
 import { deadline, type GameState } from '@meridian/game';
 import { mixer } from '../audio/mixer.ts';
 import { reducedMotion } from '../store/prefs.ts';
@@ -13,6 +13,32 @@ export function useMedia(q: string): boolean {
     },
     () => matchMedia(q).matches,
   );
+}
+/**
+ * How a match is laid out, so that the board is as large as the window allows. A board of 560px and more
+ * holds the decision in its middle: with everything else in columns on both sides (`three`), in one beside
+ * it (`two`), or above and below it on a tablet held upright (`tall`). A smaller one has the decision next
+ * to it, on a phone held sideways (`side`), or under it (`stack`).
+ */
+export type Layout = 'three' | 'two' | 'tall' | 'side' | 'stack';
+export function useLayout(): Layout {
+  const wide = useMedia('(min-aspect-ratio: 1/1)');
+  const two = useMedia('(min-width: 890px) and (min-height: 586px)');
+  // The third column is for windows that are wide enough to give it away.
+  const three = useMedia('(min-width: 1424px), (min-width: 1240px) and (min-aspect-ratio: 19/10)');
+  const tall = useMedia('(min-width: 660px) and (min-height: 860px)');
+  return wide ? (!two ? 'side' : three ? 'three' : 'two') : tall ? 'tall' : 'stack';
+}
+/** The width of an element in pixels: a drawing made to it keeps its text at the size it was given. */
+export function useWidth(first: number): [RefCallback<HTMLElement>, number] {
+  const [width, set] = useState(first);
+  const ref = useCallback((el: HTMLElement | null) => {
+    if (!el) return;
+    const o = new ResizeObserver(([e]) => set(Math.round(e!.contentRect.width) || first));
+    o.observe(el);
+    return () => o.disconnect();
+  }, [first]);
+  return [ref, width];
 }
 export const useSound = () => useSyncExternalStore(mixer.subscribe, () => mixer.settings);
 

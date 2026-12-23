@@ -145,7 +145,7 @@ export function Toasts() {
 }
 
 /** A new offer for me: shown beside the game, never in the way of the dice. */
-export function OfferAlert() {
+export function OfferAlert({ className }: { className: string }) {
   const s = useGame((g) => g.live);
   const seat = useGame((g) => g.table?.seat ?? null);
   const [closed, setClosed] = useState<number[]>([]);
@@ -153,14 +153,14 @@ export function OfferAlert() {
   if (!t || !s || s.over) return null;
   const from = s.players[t.from]!;
   return (
-    <aside key={t.id} className="fixed right-3 bottom-20 z-30 max-[899px]:top-28 max-[899px]:bottom-auto w-[min(22rem,calc(100vw-24px))] rounded-2xl border border-highlight bg-surface p-3.5 shadow-float" style={{ animation: 'rise .3s' }} aria-label="Trade offer" data-testid="offer-alert">
+    <aside key={t.id} className={`fixed z-30 w-[min(22rem,calc(100vw-24px))] rounded-2xl border border-highlight bg-surface p-3.5 shadow-float ${className}`} style={{ animation: 'rise .3s' }} aria-label="Trade offer" data-testid="offer-alert">
       <div className="flex items-center gap-2.5">
         <Avatar n={from.avatar} size="2.1rem" />
         <p className="flex-1"><Handshake className="mr-1 inline size-4 text-note" /><b className="font-semibold">{from.name}</b> offers a trade</p>
         <button type="button" className="icon-btn" aria-label="Decide later" onClick={() => setClosed([...closed, t.id])}><X /></button>
       </div>
-      <p className="mt-1.5 text-[13px] text-soft"><span className="text-faint">You get </span>{sideText(s, t.give)}<br /><span className="text-faint">You give </span>{sideText(s, t.want)}</p>
-      <button type="button" className="btn btn-main btn-sm mt-2.5 min-h-9 w-full" onClick={() => openDialog({ k: 'offer', id: t.id })}>Review offer</button>
+      <p className="mt-1.5 text-[14px] text-soft"><span className="text-faint">You get </span>{sideText(s, t.give)}<br /><span className="text-faint">You give </span>{sideText(s, t.want)}</p>
+      <button type="button" className="btn btn-line btn-sm mt-2.5 w-full" onClick={() => openDialog({ k: 'offer', id: t.id })}>Review offer</button>
     </aside>
   );
 }

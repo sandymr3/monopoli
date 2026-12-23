@@ -26,8 +26,15 @@
   h1, h2, h3, h4 { font-family: var(--font-display); font-weight: 650; letter-spacing: -0.012em; text-wrap: balance; }
   p { text-wrap: pretty; }
   :focus-visible { outline: 2.5px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+  /* Browsers frame a drawing that is tapped, unlike a button. */
+  svg:focus:not(:focus-visible) { outline: none; }
   ::selection { background: color-mix(in oklab, var(--highlight), transparent 62%); }
   * { scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+}
+
+/* The start screen has its two halves side by side on wide windows, and on a phone held sideways. */
+@custom-variant beside {
+  @media (min-width: 1024px), (min-width: 700px) and (orientation: landscape) { @slot; }
 }
 
 @utility num { font-variant-numeric: tabular-nums; }
@@ -69,6 +76,15 @@
   .field { width: 100%; min-height: 44px; padding: 0 0.85rem; border-radius: 10px; background: var(--field); border: 1px solid var(--edge); color: var(--ink); font-size: 16px; }
   .field:hover { border-color: var(--soft); }
   .field::placeholder { color: var(--faint); opacity: 1; }
+  /* As tall as its text, where the browser can: elsewhere it has its two rows. */
+  textarea.field { display: block; padding-block: 0.6rem; line-height: 1.4; resize: none; field-sizing: content; }
+  /* The same small arrow in every browser. */
+  select.field {
+    appearance: none; padding-right: 2.1rem; background-repeat: no-repeat; background-size: 6px 6px; background-position: right 17px center, right 11.5px center;
+    background-image: linear-gradient(45deg, transparent 50%, var(--soft) 50%), linear-gradient(-45deg, transparent 50%, var(--soft) 50%);
+  }
+  /* One in a row of other things, instead of in a form. */
+  .field-sm { min-height: 36px; padding-left: 0.6rem; border-radius: 8px; font-size: 14px; }
   .chip { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.15rem 0.55rem; border-radius: 99px; font-size: 13px; font-weight: 500; background: var(--lift); color: var(--ink); white-space: nowrap; }
   .chip svg { width: 13px; height: 13px; }
   /* Something picked out of a few: a preset, a player to trade with, a look. */
@@ -86,6 +102,14 @@
   .avatar { border-radius: 26%; flex: none; display: block; }
   /* The colour of a street, wherever it is named. The outline keeps the pale ones visible. */
   .swatch { display: inline-block; flex: none; border-radius: 3px; background: var(--tone); box-shadow: inset 0 0 0 1px var(--keyline); forced-color-adjust: none; }
+
+  /* The sets someone has begun: a box for every property in them, filled when it is theirs, and a frame round what is complete. */
+  .sets { --box: 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 5px 7px; min-width: 0; }
+  .sets[data-large='true'] { --box: 15px; gap: 7px 9px; }
+  .set { display: flex; gap: 2px; border-radius: 3px; }
+  .set i { width: var(--box); height: var(--box); border-radius: 2.5px; box-shadow: inset 0 0 0 1px var(--edge); forced-color-adjust: none; }
+  .set i[data-own='true'] { background: var(--tone); box-shadow: inset 0 0 0 1px var(--keyline); }
+  .set[data-full='true'] { outline: 1.5px solid var(--highlight); outline-offset: 1.5px; }
 
   /* A banknote, for money on its way. */
   .bill { border-radius: 6px; border: 1px solid var(--bill-ink); background: var(--bill); color: var(--bill-ink); box-shadow: inset 0 0 0 2px var(--bill), inset 0 0 0 3px color-mix(in oklab, var(--bill-ink), transparent 65%), 3px 3px 0 color-mix(in oklab, var(--bill), var(--bill-ink) 25%), var(--shadow-float); }
@@ -114,7 +138,17 @@
   input[type='range']::-webkit-slider-thumb { appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%; background: var(--raised); border: 3px solid var(--accent); }
   input[type='range']::-moz-range-thumb { width: 15px; height: 15px; border-radius: 50%; background: var(--raised); border: 3px solid var(--accent); }
   input[type='range']:disabled { opacity: 0.5; cursor: default; }
-  input[type='checkbox'] { accent-color: var(--accent); }
+  input[type='checkbox'] { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+
+  /* For fingers: nothing to press is under 44px. Text of 16px keeps iPhones from zooming in on a field. */
+  @media (pointer: coarse) {
+    .btn, .btn-sm, .field, .field-sm { min-height: 44px; }
+    .field-sm { font-size: 16px; }
+    .icon-btn { width: 44px; height: 44px; }
+    .switch::before { content: ''; position: absolute; inset: -11px -2px; }
+    input[type='range'] { height: 44px; }
+    input[type='checkbox'] { width: 20px; height: 20px; }
+  }
 }
 
 .calm *, .calm *::before { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }

@@ -1,8 +1,8 @@
-/** What the match is waiting for, and the buttons that answer it. */
-import { ArrowRight, Dices, FastForward, Gavel, Handshake, KeyRound, Landmark as Bank, Lock, ShoppingBag, Ticket, Trophy } from 'lucide-react';
+/** What the match is waiting for, and the buttons that answer it. One of them is the main one, and the only one that is filled. */
+import { ArrowRight, Building2, Dices, FastForward, Gavel, Handshake, KeyRound, Lock, ShoppingBag, Ticket, Trophy } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  BOARD, minBid, mayAcquire, owned, priceOf, prompt, raisable, sellValue, spaceName, whyNotBid, whyNotMortgage, whyNotSell, worstRent, type GameState,
+  BOARD, GROUP_NAMES, minBid, mayAcquire, owned, priceOf, prompt, raisable, raiseNext, sellValue, siblings, spaceName, whyNotBid, whyNotMortgage, whyNotSell, worstRent, type GameState,
 } from '@meridian/game';
 import { Avatar } from '../art/Avatar.tsx';
 import { count, cx, money } from '../lib/format.ts';
@@ -10,7 +10,7 @@ import { skip } from '../present/presenter.ts';
 import { useGame } from '../store/game.ts';
 import { act } from '../store/session.ts';
 import { openDialog } from '../store/ui.ts';
-import { Buildings, Ring, Swatch } from './bits.tsx';
+import { Buildings, Ring, setName, SETS, Swatch } from './bits.tsx';
 import { Deed } from './Deed.tsx';
 import { useClock } from './hooks.ts';
 
@@ -28,7 +28,14 @@ function useOnce(key: string): [boolean, (f: () => void) => () => void] {
   return [sent === key, (f) => () => { set(key); f(); }];
 }
 
-export function Stage() {
+/** What else can be done on one's own turn. The buttons for it always have the same place: under one's cash, or at the foot of a phone. */
+const also = (s: GameState): string => {
+  const can = [s.rules.building && 'build', s.rules.mortgages && 'mortgage', s.rules.trading && 'trade'].filter(Boolean) as string[];
+  return can.length > 1 ? `${can.slice(0, -1).join(', ')} or ${can.at(-1)}` : (can[0] ?? 'look at your properties');
+};
+
+/** `onBoard`: it lies on the middle of the board, instead of under or beside it. */
+export function Stage({ onBoard }: { onBoard?: boolean }) {
   const live = useGame((g) => g.live)!;
   const busy = useGame((g) => g.busy);
   const seat = useGame((g) => g.table?.seat ?? null);
@@ -38,7 +45,7 @@ export function Stage() {
 
   // An auction can't wait for the animations: everyone gets the same clock.
   if (q.k === 'auction' && !(busy && live.auction!.bidder === null && live.auction!.passed.length === 0)) return <AuctionStage s={live} seat={seat} clock={clock} />;
-  if (busy) return <Watching />;
+  if (busy) return <Watching seat={seat} />;
   if (q.k === 'over') return (
     <Frame gold className="text-center">
       <Trophy className="mx-auto size-7 text-note" />
@@ -63,7 +70,7 @@ export function Stage() {
   }
   const m = (n: number) => money(n, live.rules);
 
-  if (q.k === 'debt') return <DebtStage s={live} seat={q.p} ring={ring} />;
+  if (q.k === 'debt') return <DebtStage s={live} seat={q.p} ring={ring} onBoard={onBoard} />;
   if (q.k === 'rent') {
     const { to, amount, space } = live.rent!;
     const worst = worstRent(live, q.p);
@@ -92,6 +99,8 @@ export function Stage() {
     const price = priceOf(live, i);
     const short = me.cash < price;
     const reach = raisable(live, q.p) + me.cash >= price;
+    const set = SETS.find((g) => g.spaces.includes(i))!;
+    const mine = set.spaces.filter((x) => live.own[x]?.owner === q.p).length + 1;
     return (
       <Frame gold>
         <div className="buy">
@@ -105,13 +114,13 @@ export function Stage() {
               </div>
               {ring}
             </div>
-            <p className="num text-[13.5px] text-soft">
-              {!short ? `Leaves you ${m(me.cash - price)}.` : reach ? `You have ${m(me.cash)}. Sell or mortgage something and you can afford it.` : `You have ${m(me.cash)}, and can\u2019t raise enough.`}{' '}
-              <button type="button" className="buy-more underline decoration-edge underline-offset-3" onClick={() => openDialog({ k: 'space', space: i })}>See the deed</button>
+            <p className="num text-[14px] text-soft">
+              {!short ? `Leaves you ${m(me.cash - price)}. ${mine === set.spaces.length ? `It completes ${setName(live.rules, set.key)}!` : `${setName(live.rules, set.key)}: ${mine} of ${set.spaces.length} would be yours.`}` : reach ? `You have ${m(me.cash)}. Sell or mortgage something and you can afford it.` : `You have ${m(me.cash)}, and can\u2019t raise enough.`}{' '}
+              <button type="button" className="buy-more underline decoration-edge underline-offset-3 pointer-coarse:-my-3 pointer-coarse:py-3" onClick={() => openDialog({ k: 'space', space: i })}>See the deed</button>
             </p>
             <div className="buy-do mt-auto pt-3">
               {!short ? <button type="button" className="btn btn-main" disabled={sent} onClick={once(() => act({ t: 'buy' }))}><ShoppingBag />Buy for {m(price)}</button>
-                : reach && <button type="button" className="btn btn-main" onClick={() => openDialog({ k: 'portfolio', p: q.p! })}><Bank />Raise cash</button>}
+                : reach && <button type="button" className="btn btn-main" onClick={() => openDialog({ k: 'portfolio', p: q.p! })}><Building2 />Raise cash</button>}
               <button type="button" className={cx('btn', short && !reach ? 'btn-main' : 'btn-line')} disabled={sent} onClick={once(() => act({ t: 'decline' }))}>{live.rules.auctions ? <><Gavel />Auction it</> : 'Don\u2019t buy'}</button>
             </div>
           </div>
@@ -126,13 +135,13 @@ export function Stage() {
         <Frame gold>
           <div className="flex items-center gap-3">
             <Lock className="size-6 flex-none text-note" />
-            <div className="min-w-0 flex-1"><h2 className="text-lg leading-tight">You are in Jail</h2><p className="text-[13px] text-faint">{left === 1 ? 'Last try. Without doubles you pay the fee.' : `${count(left, 'try', 'tries')} left to roll doubles.`}</p></div>
+            <div className="min-w-0 flex-1"><h2 className="text-lg leading-tight">You are in Jail</h2><p className="text-[14px] text-soft">{left === 1 ? 'Roll doubles to get out. This is the last try: without them you pay the fee.' : `Roll doubles to get out. You have ${count(left, 'try', 'tries')} left.`}</p></div>
             {ring}
           </div>
-          <div className="mt-3 grid gap-2 min-[420px]:grid-flow-col min-[420px]:auto-cols-fr">
-            <button type="button" className="btn btn-main" disabled={sent} onClick={once(() => act({ t: 'roll' }))}><Dices />Roll</button>
+          <div className="mt-3 flex flex-wrap gap-2 [&>*]:flex-auto [&>*]:px-3">
+            <button type="button" className="btn btn-main" disabled={sent} onClick={once(() => act({ t: 'roll' }))}><Dices />Roll dice</button>
             {live.rules.jailPayAnytime && <button type="button" className="btn btn-line" disabled={sent || me.cash < live.rules.jailFee} onClick={once(() => act({ t: 'payJail' }))}>Pay {m(live.rules.jailFee)}</button>}
-            {me.freeCards.length > 0 && <button type="button" className="btn btn-line" disabled={sent} onClick={once(() => act({ t: 'useCard' }))}><KeyRound />Use card</button>}
+            {me.freeCards.length > 0 && <button type="button" className="btn btn-line" disabled={sent} onClick={once(() => act({ t: 'useCard' }))}><KeyRound />Use jail card</button>}
           </div>
         </Frame>
       );
@@ -141,7 +150,7 @@ export function Stage() {
     return (
       <Frame gold>
         <div className="flex items-center gap-3">
-          <div className="min-w-0 flex-1"><h2 className="text-lg leading-tight">{again ? 'Doubles! Roll again' : 'Your turn'}</h2><p className="text-[13px] text-faint">{again && live.turn.doubles === live.rules.doublesLimit - 1 ? 'Another double sends you to Jail.' : 'Build, trade or mortgage first if you like.'}</p></div>
+          <div className="min-w-0 flex-1"><h2 className="text-lg leading-tight">{again ? 'Doubles! Roll again' : 'Your turn'}</h2><p className="text-[14px] text-soft">{again && live.turn.doubles === live.rules.doublesLimit - 1 ? 'Careful: another double sends you to Jail.' : `You can ${also(live)} first.`}</p></div>
           {ring}
         </div>
         <button type="button" className="btn btn-main btn-big mt-3 w-full" data-testid="roll" disabled={sent} onClick={once(() => act({ t: 'roll' }))}><Dices />{live.turn.forced ? `Move ${live.turn.forced} spaces` : 'Roll dice'}</button>
@@ -151,19 +160,15 @@ export function Stage() {
   return (
     <Frame gold>
       <div className="flex items-center gap-3">
-        <div className="min-w-0 flex-1"><h2 className="truncate text-lg leading-tight">{spaceName(live.rules, me.pos)}</h2><p className="text-[13px] text-faint">Anything else before you finish?</p></div>
+        <div className="min-w-0 flex-1"><h2 className="text-lg leading-tight">You are {me.jailed ? 'in Jail' : `on ${spaceName(live.rules, me.pos)}`}</h2><p className="text-[14px] text-soft">You can still {also(live)}.</p></div>
         {ring}
       </div>
-      <div className="mt-3 flex gap-2">
-        <button type="button" className="btn btn-line flex-1" onClick={() => openDialog({ k: 'portfolio', p: q.p! })}><Bank />Manage</button>
-        {live.rules.trading && <button type="button" className="btn btn-line flex-1" onClick={() => openDialog({ k: 'trade' })}><Handshake />Trade</button>}
-        <button type="button" className="btn btn-main flex-[1.3]" data-testid="end" disabled={sent} onClick={once(() => act({ t: 'end' }))}>End turn<ArrowRight /></button>
-      </div>
+      <button type="button" className="btn btn-main btn-big mt-3 w-full" data-testid="end" disabled={sent} onClick={once(() => act({ t: 'end' }))}>End turn<ArrowRight /></button>
     </Frame>
   );
 }
 
-function Watching() {
+function Watching({ seat }: { seat: number | null }) {
   const s = useGame((g) => g.shown)!;
   const dice = useGame((g) => g.dice);
   const [late, set] = useState(false);
@@ -172,9 +177,11 @@ function Watching() {
     return () => clearTimeout(id);
   }, []);
   const p = s.players[s.turn.p]!;
+  const mine = p.id === seat;
+  const roll = dice?.p === p.id ? dice : null;
   return (
     <div className="flex w-full items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-2.5 text-ink" data-testid="watching">
-      <p className="truncate"><b className="font-semibold">{p.name}</b> <span className="num text-soft">{dice && !dice.rolling && dice.p === p.id ? `rolled ${dice.values[0] + dice.values[1]}` : dice?.rolling ? 'is rolling' : ''}</span></p>
+      <p className="truncate"><b className="font-semibold">{mine ? 'You' : p.name}</b> <span className="num text-soft">{!roll ? (mine ? 'are playing' : 'is playing') : !roll.rolling ? `rolled ${roll.values[0] + roll.values[1]}` : mine ? 'are rolling' : 'is rolling'}</span></p>
       <button type="button" className={cx('btn btn-quiet btn-sm -mr-2 transition-opacity', !late && 'opacity-0')} onClick={skip}>Skip<FastForward /></button>
     </div>
   );
@@ -198,14 +205,14 @@ function AuctionStage({ s, seat, clock }: { s: GameState; seat: number | null; c
       <div className="flex items-center gap-3">
         <Gavel className="size-6 flex-none text-note" />
         <div className="min-w-0 flex-1">
-          <p className="text-[13px] text-faint">Auction</p>
-          <button type="button" className="flex max-w-full items-center gap-2 font-display text-lg leading-tight font-semibold underline decoration-edge underline-offset-4" onClick={() => openDialog({ k: 'space', space: i })}><Swatch i={i} /><span className="truncate">{spaceName(s.rules, i)}</span></button>
+          <p className="text-[13px] text-soft">Auction: the highest bid wins</p>
+          <button type="button" className="flex max-w-full items-center gap-2 font-display text-lg leading-tight font-semibold underline decoration-edge underline-offset-4 pointer-coarse:-my-3 pointer-coarse:py-3" onClick={() => openDialog({ k: 'space', space: i })}><Swatch i={i} /><span className="truncate">{spaceName(s.rules, i)}</span></button>
         </div>
         {clock && <Ring {...clock} size={50} />}
       </div>
       <div className="mt-3 flex items-end justify-between rounded-xl bg-page px-3.5 py-2.5" aria-live="polite">
         <div>
-          <p className="text-[12.5px] text-faint">{top ? 'Highest bid' : 'Opening bid'}</p>
+          <p className="text-[13px] text-soft">{top ? 'Highest bid' : 'Nobody has bid. Start at'}</p>
           <p className="num font-display text-3xl leading-tight font-semibold" data-testid="bid">{m(top ? a.bid : least)}</p>
         </div>
         <div className="flex items-center gap-2 pb-1 text-right">
@@ -218,52 +225,64 @@ function AuctionStage({ s, seat, clock }: { s: GameState; seat: number | null; c
             {quick.map((n, k) => <button key={n} type="button" className={cx('btn', k ? 'btn-line' : 'btn-main')} disabled={whyNotBid(s, seat!, n) !== null} onClick={() => act({ t: 'bid', amount: n })}>Bid {m(n)}</button>)}
           </div>
           <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); if (whyNotBid(s, seat!, own) === null) { act({ t: 'bid', amount: own }); setText(''); } }}>
-            <input className="field num !min-h-10" type="number" inputMode="numeric" min={least} max={me!.cash} aria-label="Your own bid" placeholder={`Your bid, up to ${m(me!.cash)}`} value={text} onChange={(e) => setText(e.target.value)} />
+            <input className="field num min-w-0 flex-1" type="number" inputMode="numeric" min={least} max={me!.cash} aria-label="Your own bid" placeholder={`Your bid, up to ${m(me!.cash)}`} value={text} onChange={(e) => setText(e.target.value)} />
             <button type="submit" className="btn btn-line" disabled={!text || whyNotBid(s, seat!, own) !== null}>Bid</button>
             <button type="button" className="btn btn-line" disabled={a.bidder === seat} onClick={() => act({ t: 'pass' })}>Pass</button>
           </form>
         </>
-      ) : <p className="mt-2.5 text-center text-[13px] text-faint">{passed ? 'You passed.' : seat === null || me?.out ? 'You are watching.' : 'You can’t bid yet.'}</p>}
-      {a.passed.length > 0 && <p className="mt-2 truncate text-[12.5px] text-faint">Passed: {a.passed.map((p) => s.players[p]!.name).join(', ')}</p>}
+      ) : <p className="mt-2.5 text-center text-[14px] text-soft">{passed ? 'You passed. The others can still bid.' : seat === null || me?.out ? 'You are watching.' : 'You can’t bid yet.'}</p>}
+      {a.passed.length > 0 && <p className="mt-2 truncate text-[13px] text-faint">Passed: {a.passed.map((p) => s.players[p]!.name).join(', ')}</p>}
     </Frame>
   );
 }
 
-function DebtStage({ s, seat, ring }: { s: GameState; seat: number; ring: ReactNode }) {
+function DebtStage({ s, seat, ring, onBoard }: { s: GameState; seat: number; ring: ReactNode; onBoard: boolean | undefined }) {
   const d = s.debts[0]!;
   const me = s.players[seat]!;
   const m = (n: number) => money(n, s.rules);
   const reach = me.cash + raisable(s, seat);
   const [sure, setSure] = useState(false);
+  const [sent, once] = useOnce(String(me.cash));
   const mine = owned(s, seat);
   const lost = reach < d.amount;
+  // One step at a time, so nobody has to know what is best to give up. Anything else can be chosen from the list.
+  const next = lost ? null : raiseNext(s, seat);
+  const advice = next?.t === 'mortgage' ? [`Mortgage ${spaceName(s.rules, next.space)}`, BOARD[next.space]!.mortgage]
+    : next?.t === 'sell' ? [`Sell a ${s.own[next.space]!.houses === 5 ? 'hotel' : 'house'}: ${spaceName(s.rules, next.space)}`, sellValue(s, next.space)]
+    : next?.t === 'sellGroup' ? [`Sell all ${GROUP_NAMES[BOARD[next.space]!.group!]} buildings`, siblings(next.space).reduce((n, i) => n + s.own[i]!.houses * sellValue(s, i), 0)] : null;
   return (
     <Frame className="!border-bad" tall>
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <h2 className="text-lg leading-tight">You owe {d.to === null ? 'the Bank' : s.players[d.to]!.name} {m(d.amount)}</h2>
-          <p className="num text-[13px] text-soft">{lost ? `Everything you own raises only ${m(reach)}.` : `You have ${m(me.cash)}. Raise ${m(d.amount - me.cash)} more.`}</p>
+          <p className="num text-[14px] text-soft">{lost ? `Everything you own raises only ${m(reach)}.${s.rules.trading ? ' Now only a good trade can save you.' : ''}` : `You have ${m(me.cash)}. Raise ${m(d.amount - me.cash)} more.`}</p>
         </div>
         {ring}
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-page"><div className="h-full rounded-full bg-highlight transition-[width]" style={{ width: `${Math.min(100, (me.cash / d.amount) * 100)}%` }} /></div>
-      <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto pr-1">
+      {next && advice && (
+        <>
+          <button type="button" className="btn btn-main mt-3 w-full" disabled={sent} onClick={once(() => act(next))}><span className="truncate">{advice[0]}</span><span className="num">+{m(advice[1] as number)}</span></button>
+          <p className="mt-2.5 text-[13px] text-soft">Or choose for yourself:</p>
+        </>
+      )}
+      {!lost && <ul className={cx('mt-1 space-y-1 overflow-y-auto pr-1', onBoard ? 'max-h-[clamp(5rem,16cqw,10rem)]' : 'max-h-48')} tabIndex={0} aria-label="What you can sell or mortgage">
         {mine.map((i) => {
           const o = s.own[i]!;
           const sell = whyNotSell(s, seat, i) === null;
           const mort = whyNotMortgage(s, seat, i) === null;
           return (
-            <li key={i} className="flex min-h-9 items-center gap-2">
+            <li key={i} className="flex items-center gap-2 py-px">
               <Swatch i={i} /><span className="min-w-0 flex-1 truncate">{spaceName(s.rules, i)}</span><Buildings n={o.houses} />
               {o.houses > 0 ? <button type="button" className="btn btn-line btn-sm" disabled={!sell} title={whyNotSell(s, seat, i) ?? undefined} onClick={() => act({ t: 'sell', space: i })}>Sell +{m(sellValue(s, i))}</button>
-                : o.mortgaged ? <span className="text-[12.5px] text-faint">Mortgaged</span>
+                : o.mortgaged ? <span className="flex min-h-9 items-center text-[13px] text-faint">Mortgaged</span>
                 : <button type="button" className="btn btn-line btn-sm" disabled={!mort} title={whyNotMortgage(s, seat, i) ?? undefined} onClick={() => act({ t: 'mortgage', space: i })}>Mortgage +{m(BOARD[i]!.mortgage)}</button>}
             </li>
           );
         })}
-      </ul>
-      <div className="mt-2.5 flex gap-2">
-        {s.rules.trading && !lost && <button type="button" className="btn btn-line flex-1" onClick={() => openDialog({ k: 'trade' })}><Handshake />Trade</button>}
+      </ul>}
+      <div className={cx('flex gap-2', lost ? 'mt-3' : 'mt-2.5')}>
+        {s.rules.trading && <button type="button" className={cx('btn flex-1', lost ? 'btn-main' : 'btn-line')} onClick={() => openDialog({ k: 'trade' })}><Handshake />Trade</button>}
         {sure ? <button type="button" className="btn btn-bad flex-1" onClick={() => act({ t: 'bankrupt' })}>Yes, go bankrupt</button> : <button type="button" className={cx('btn flex-1', lost ? 'btn-bad' : 'btn-quiet')} onClick={() => setSure(true)}>Declare bankruptcy</button>}
       </div>
     </Frame>

@@ -1,16 +1,17 @@
 import { expect, test } from '@playwright/test';
-import { live, open, pair, playUntil, press, seatOf, start, toRoll, URL_FAST } from './helpers.ts';
+import { advanced, live, menu, open, pair, playUntil, press, seatOf, start, toRoll, URL_FAST } from './helpers.ts';
 
 test('two people create, join, play and finish a match, and see the same result', async ({ context }) => {
   const { host, guest } = await pair(context);
   // Passing GO once or twice reaches the goal, so the dice can't make this match a long one.
+  await advanced(host);
   await host.getByLabel('GO salary, exact').fill('500');
   await host.getByLabel('GO salary, exact').press('Enter');
   await host.getByRole('tab', { name: 'Length and winning' }).click();
   await host.getByLabel('How to win', { exact: true }).selectOption('Reach a net worth');
   await host.getByLabel('Net worth to reach').last().fill('2000');
   await host.getByLabel('Net worth to reach').last().press('Enter');
-  await expect(guest.getByText('Custom').first()).toBeVisible();
+  await expect(guest.getByRole('radio', { name: /^Fair Start/ })).toContainText('With 3 changes');
   await start(host, guest);
   await playUntil([host, guest], (s) => s.over !== null, { ms: 50_000 });
   for (const p of [host, guest]) await expect(p.getByTestId('summary')).toBeVisible();
@@ -26,7 +27,7 @@ test('giving up hands the match to the other player', async ({ context }) => {
   const { host, guest } = await pair(context);
   await start(host, guest);
   await playUntil([host, guest], (s) => s.round >= 2);
-  await guest.getByRole('button', { name: 'Leave', exact: true }).click();
+  await menu(guest, 'Leave the match');
   await guest.getByRole('button', { name: 'Give up and leave' }).click();
   await expect(host.getByTestId('winner')).toHaveText('Harriet, you won!', { timeout: 15_000 });
   const loser = 1 - (await seatOf(host));
@@ -47,6 +48,7 @@ test('a Rent Pardon is drawn, kept, and then used to pay no rent', async ({ cont
   const { host, guest } = await pair(context);
   // Properties to begin with, and decks with nothing else in them, written the way a host would: so it happens soon.
   await host.getByRole('radio', { name: /^Short/ }).click();
+  await advanced(host);
   await host.getByRole('tab', { name: 'Extras' }).click();
   await host.getByRole('button', { name: /^Chance and Community Chest cards/ }).click();
   const cards = host.getByTestId('cards');
@@ -151,7 +153,7 @@ test('a solo match can be left and continued', async ({ context }) => {
   await page.getByRole('button', { name: 'Quick play' }).click();
   await playUntil([page], (s) => s.round >= 3);
   const { round } = await live(page);
-  await page.getByRole('button', { name: 'Leave', exact: true }).click();
+  await menu(page, 'Leave the match');
   await page.getByRole('button', { name: 'Leave and keep my seat' }).click();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByTestId('board')).toBeVisible();

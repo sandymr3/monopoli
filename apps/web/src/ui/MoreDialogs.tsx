@@ -10,7 +10,8 @@ import { setPrefs, usePrefs } from '../store/prefs.ts';
 import { levelOf, useProfile } from '../store/profile.ts';
 import { forfeit, leave } from '../store/session.ts';
 import { closeDialog, openDialog } from '../store/ui.ts';
-import { Dialog, Switch } from './Dialog.tsx';
+import { BoardKey } from './BoardKey.tsx';
+import { Dialog, Switch, Tabs } from './Dialog.tsx';
 import { LOOK_NAMES } from './LookDialog.tsx';
 import { RulesList } from './RulesPanel.tsx';
 import { useSound } from './hooks.ts';
@@ -18,8 +19,17 @@ import { useSound } from './hooks.ts';
 const Part = ({ title, children }: { title: string; children: ReactNode }) => <section className="mt-5 first:mt-0"><h3 className="mb-1 text-[16px] text-note">{title}</h3><div className="space-y-2 text-[14.5px] text-soft">{children}</div></section>;
 
 export function HelpDialog() {
+  const [at, setAt] = useState<'rules' | 'board'>('rules');
   return (
     <Dialog id="help" title="How to play" width="42rem" onClose={closeDialog}>
+      <Tabs label="How to play" className="mb-4" at={at} onPick={setAt} tabs={[{ id: 'rules', name: 'The rules' }, { id: 'board', name: 'What is on the board' }]} />
+      {at === 'rules' ? <Rulebook /> : <BoardKey />}
+    </Dialog>
+  );
+}
+function Rulebook() {
+  return (
+    <>
       <Part title="The goal"><p>Buy properties, collect rent and stay in business. The last player with money wins, unless the host set another goal.</p></Part>
       <Part title="Your turn">
         <p>Roll both dice and move clockwise. Doubles give another roll, but three in a row send you to Jail. Pass GO and the Bank pays you a salary.</p>
@@ -36,9 +46,9 @@ export function HelpDialog() {
       <Part title="Jail"><p>You leave by rolling doubles, paying the fee or using a card. After the last failed try you have to pay. You still collect rent while inside, unless the host turned that off.</p></Part>
       <Part title="Fair by design">
         <p>Whoever moves first normally has an edge. With Fair Start, later players begin with a little more cash to make up for it, by amounts measured over thousands of simulated games.</p>
-        <p>Dice and cards come from secrets that every player commits to before the match and reveals roll by roll, so nobody can choose or predict them. The shield button during a match shows the proof.</p>
+        <p>Dice and cards come from secrets that every player commits to before the match and reveals roll by roll, so nobody can choose or predict them. During a match, “Check the dice” in the menu shows the proof.</p>
       </Part>
-    </Dialog>
+    </>
   );
 }
 
@@ -71,7 +81,7 @@ export function ProfileDialog() {
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-page" role="progressbar" aria-label="Progress to the next level" aria-valuenow={l.into} aria-valuemin={0} aria-valuemax={l.need}><div className="h-full rounded-full bg-highlight" style={{ width: `${(l.into / l.need) * 100}%` }} /></div>
         <p className="mt-2 text-[13px] text-faint">Finishing, winning, building and trading earn XP. Levels never change how a match plays. Matches against bots only count half.</p>
       </div>
-      <dl className="num mt-4 grid grid-cols-4 gap-3">{facts.map(([k, v]) => <div key={k}><dt className="text-[12.5px] text-faint">{k}</dt><dd className="font-display text-lg font-medium">{v}</dd></div>)}</dl>
+      <dl className="num mt-4 grid grid-cols-4 gap-3">{facts.map(([k, v]) => <div key={k}><dt className="text-[13px] text-faint">{k}</dt><dd className="font-display text-lg font-medium">{v}</dd></div>)}</dl>
       <h3 className="mt-5 mb-1 text-[15px]">Past matches</h3>
       {p.history.length === 0 ? <p className="text-faint">Finished matches appear here. They stay on this device.</p> : (
         <ul className="divide-y divide-line">

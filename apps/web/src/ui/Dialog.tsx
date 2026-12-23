@@ -74,7 +74,7 @@ export function Tabs<T extends string>({ label, tabs, at, onPick, className = ''
           role="tab"
           aria-selected={at === t.id}
           tabIndex={at === t.id ? 0 : -1}
-          className={`min-h-9 shrink-0 rounded-lg px-3 font-display text-[14px] font-medium transition-colors ${at === t.id ? 'bg-lift text-ink' : 'text-faint hover:text-ink'}`}
+          className={`min-h-9 shrink-0 rounded-lg px-3 font-display text-[14px] font-medium transition-colors pointer-coarse:min-h-11 ${at === t.id ? 'bg-lift text-ink' : 'text-faint hover:text-ink'}`}
           onClick={() => onPick(t.id)}
         >
           {t.name}

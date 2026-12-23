@@ -39,17 +39,17 @@ export const SETS: readonly { key: SetKey; spaces: readonly number[] }[] = [
   { key: 'utility', spaces: UTILITIES },
 ];
 export const setName = (r: Rules, key: SetKey): string => (key === 'station' ? BOARDS[r.board].stations : key === 'utility' ? 'Utilities' : GROUP_NAMES[key]);
-/** A tick for every property on the board, filled when this player owns it. */
-export function SetTicks({ s, p, className = '' }: { s: GameState; p: number; className?: string }) {
+/** The sets someone has begun: a box for every property in them, filled when it is theirs, and a frame round what is complete. */
+export function SetBars({ s, p, large, className = '' }: { s: GameState; p: number; large?: boolean; className?: string }) {
+  const sets = SETS.map((g) => ({ ...g, have: g.spaces.filter((i) => s.own[i]?.owner === p).length })).filter((g) => g.have > 0);
   return (
-    <span className={cx('flex min-w-0 items-end gap-[3px]', className)} aria-hidden>
-      {SETS.map((g) => {
-        const full = g.spaces.every((i) => s.own[i]?.owner === p);
+    <span className={cx('sets', className)} data-large={large}>
+      {sets.length === 0 && <span className="text-[13px] text-faint">No properties yet</span>}
+      {sets.map((g) => {
+        const name = `${setName(s.rules, g.key)}: ${g.have} of ${g.spaces.length}`;
         return (
-          <span key={g.key} className={cx('flex min-w-0 gap-px rounded-[2px]', full && 'outline outline-1 outline-offset-1 outline-highlight')}>
-            {g.spaces.map((i) => (
-              <span key={i} className="h-[10px] w-[3.5px] min-w-[1.5px] shrink rounded-[1px]" style={{ background: s.own[i]?.owner === p ? inkOf(i) : 'var(--line)', boxShadow: s.own[i]?.owner === p ? 'inset 0 0 0 .5px var(--keyline)' : undefined }} />
-            ))}
+          <span key={g.key} className="set" data-full={g.have === g.spaces.length} title={name} role="img" aria-label={name} style={{ '--tone': inkOf(g.spaces[0]!) } as React.CSSProperties}>
+            {g.spaces.map((i) => <i key={i} data-own={s.own[i]?.owner === p} />)}
           </span>
         );
       })}

@@ -6,10 +6,12 @@
  */
 @layer components {
   .board-wrap { container: board / inline-size; position: relative; width: 100%; aspect-ratio: 1; }
-  .board {
+  .board, .sample-board {
     --rule: color-mix(in oklab, var(--keyline), var(--board) 45%);
     --band: 2.65cqw;
     --badge: 2.35cqw;
+  }
+  .board {
     position: absolute; inset: 0; padding: 0.9cqw; display: grid; gap: 1px; grid-template: 1.45fr repeat(9, 1fr) 1.45fr / 1.45fr repeat(9, 1fr) 1.45fr;
     border-radius: 1.3cqw; background: var(--board); color: var(--ink); box-shadow: inset 0 0 0 1px var(--rule), var(--shadow-float);
   }
@@ -132,6 +134,13 @@
   .die .side { position: absolute; inset: 0; border-radius: 17%; background: var(--die); display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); padding: 13%; backface-visibility: hidden; box-shadow: inset 0 0 0.6cqw var(--die-side), inset 0 0 0 1px var(--die-side); }
   .die i { border-radius: 50%; margin: 9%; background: var(--pip); }
   .die .shade { position: absolute; left: 4%; right: 4%; top: 86%; height: 26%; border-radius: 50%; background: var(--shade); filter: blur(0.6cqw); }
+
+  /* A space cut out of a board 780px wide, for the key in the help. */
+  .sample { flex: none; position: relative; width: 63px; height: 92px; overflow: hidden; border-radius: 4px; box-shadow: 0 0 0 1px var(--edge), var(--shadow-panel); }
+  .sample[data-corner='true'] { width: 92px; }
+  .sample-board { container: board / inline-size; position: absolute; inset: 0 auto 0 0; width: 780px; }
+  .sample-board > .cell { width: 63px; height: 100%; }
+  .sample[data-corner='true'] .cell { width: 92px; }
 
   /* A title deed: the street's colour on top, then its figures. */
   .deed { background: var(--field); color: var(--ink); border-radius: 10px; border: 1px solid var(--line); overflow: hidden; }

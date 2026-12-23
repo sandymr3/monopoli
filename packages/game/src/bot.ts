@@ -70,7 +70,8 @@ function valueTo(s: GameState, p: number, i: number): number {
 
 const top = <T>(list: readonly T[], score: (x: T) => number): T | undefined => list.reduce<T | undefined>((a, b) => (a === undefined || score(b) > score(a) ? b : a), undefined);
 
-function raise(s: GameState, p: number): Action {
+/** The next thing to give up to raise cash, the least painful first: bots do it, and people are advised to. */
+export function raiseNext(s: GameState, p: number): Action {
   const mine = owned(s, p);
   const inSet = (i: number) => BOARD[i]!.group !== null && ownsGroup(s, p, BOARD[i]!.group!);
   const canMortgage = mine.filter((i) => !whyNotMortgage(s, p, i));
@@ -150,7 +151,7 @@ export function decide(s: GameState, p: number, mind: BotMind): Action | null {
   const keep = reserve(s, p);
   switch (q.k) {
     case 'debt':
-      return raise(s, p);
+      return raiseNext(s, p);
     case 'rent': {
       // Saved for a heavy rent, unless this one would leave them with next to nothing.
       const { amount } = s.rent!;

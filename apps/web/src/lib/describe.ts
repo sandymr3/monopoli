@@ -1,10 +1,10 @@
 /** Match events in words, sorted into the kinds the activity feed can filter by. */
-import { DECK_NAMES, GROUP_NAMES, JAIL, spaceName, type EventKind, type GameEvent, type GameState, type OverReason, type PayReason, type Side } from '@meridian/game';
+import { DECK_NAMES, GROUP_NAMES, spaceName, type EventKind, type GameEvent, type GameState, type OverReason, type PayReason, type Side } from '@meridian/game';
 import { count, money } from './format.ts';
 
 export type FeedKind = 'move' | 'property' | 'money' | 'trade' | 'jail' | 'special' | 'out';
 export const FEED_KINDS: Record<FeedKind, string> = {
-  move: 'Dice and movement', property: 'Property', money: 'Money', trade: 'Trades', jail: 'Jail', special: 'Special', out: 'Eliminations',
+  move: 'Dice and moves', property: 'Properties', money: 'Money', trade: 'Trades', jail: 'Jail', special: 'Cards and events', out: 'Who is out',
 };
 export interface Line {
   kind: FeedKind;
@@ -85,5 +85,3 @@ export function describe(e: GameEvent, s: GameState): Line | null {
     default: return null;
   }
 }
-/** Where a player is, for their card. */
-export const placeOf = (s: GameState, p: number): string => (s.players[p]!.pos === JAIL ? 'Visiting Jail' : spaceName(s.rules, s.players[p]!.pos));

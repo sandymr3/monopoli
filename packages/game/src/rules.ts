@@ -204,13 +204,19 @@ export const PRESETS: Record<PresetId, { name: string; blurb: string; rules: Par
 export const presetRules = (id: PresetId): Rules => ({ ...structuredClone(CLASSIC), ...PRESETS[id].rules });
 export const DEFAULT_RULES: Rules = presetRules('fair');
 
+/** The preset these rules come closest to, and the rules that differ from it. The board and its currency don't count. */
+export function closestPreset(r: Rules): { id: PresetId; changed: RuleDef[] } {
+  return (Object.keys(PRESETS) as PresetId[])
+    .map((id) => {
+      const p = presetRules(id);
+      return { id, changed: RULE_DEFS.filter((d) => !d.style && p[d.key] !== r[d.key]) };
+    })
+    .reduce((a, b) => (b.changed.length < a.changed.length ? b : a));
+}
 /** Which preset these rules are, or null for a custom game. */
 export function presetOf(r: Rules): PresetId | null {
-  for (const id of Object.keys(PRESETS) as PresetId[]) {
-    const p = presetRules(id);
-    if (RULE_DEFS.every((d) => d.style || p[d.key] === r[d.key])) return id;
-  }
-  return null;
+  const { id, changed } = closestPreset(r);
+  return changed.length === 0 ? id : null;
 }
 
 /** The most letters a renamed space can have: enough for the longest official name. */

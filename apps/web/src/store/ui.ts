@@ -19,8 +19,8 @@ export type DialogState =
 interface Ui {
   dialogs: DialogState[];
   /** The side panel's tab on wide screens, and the open sheet on small ones. */
-  tab: 'activity' | 'assets' | 'trades';
-  sheet: 'players' | 'activity' | 'assets' | 'trades' | 'chat' | null;
+  tab: 'activity' | 'trades';
+  sheet: 'players' | 'activity' | 'trades' | 'chat' | null;
 }
 export const useUi = create<Ui>()(() => ({ dialogs: [], tab: 'activity', sheet: null }));
 /** Opens over whatever is there; closing it goes back. */

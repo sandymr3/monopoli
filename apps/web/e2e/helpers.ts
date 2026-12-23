@@ -43,6 +43,13 @@ export async function start(host: Page, ...others: Page[]): Promise<void> {
   await host.getByRole('button', { name: 'Start match' }).click();
   for (const p of [host, ...others]) await expect(p.getByTestId('board')).toBeVisible();
 }
+/** Opens the menu and picks one thing from it. */
+export async function menu(page: Page, item: string): Promise<void> {
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByTestId('menu').getByRole('button', { name: item }).click();
+}
+/** Unfolds the rules that a preset only sums up. */
+export const advanced = (page: Page): Promise<void> => page.getByRole('button', { name: /^Advanced rules/ }).click();
 export type State = NonNullable<ReturnType<typeof useGame.getState>['live']>;
 export const live = (p: Page): Promise<State> => p.evaluate(() => window.game.getState().live!);
 /** It's this seat's move and rolling is all it can do. */

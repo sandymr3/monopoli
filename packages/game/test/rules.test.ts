@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BOARD, BOARD_IDS, BOARDS, cardText, CHANCE, CLASSIC, cleanRules, danger, decide, FUND, GROUPS, groupSpaces, hashState, NAME_LENGTH, newMind, OWNABLE, presetOf, presetRules, prompt, REFEREE, rentFor, spaceName, upgradeMatch, worth,
+  BOARD, BOARD_IDS, BOARDS, cardText, CHANCE, CLASSIC, cleanRules, closestPreset, danger, decide, FUND, GROUPS, groupSpaces, hashState, NAME_LENGTH, newMind, OWNABLE, presetOf, presetRules, prompt, raisable, raiseNext, REFEREE, rentFor, spaceName, upgradeMatch, worth,
   type BoardId, type GameState, type Rules,
 } from '../src/index.ts';
 import { act, balanced, grant, has, match, pays, put, roll, side } from './helpers.ts';
@@ -328,6 +328,18 @@ describe('debt and bankruptcy', () => {
     const d = act(roll(doomed(), [1, 2]).state, REFEREE, { t: 'timeout' }, 90_000).state;
     expect(d.players[0]!.out?.by).toBe(1);
   });
+  it('advises the least painful way to raise money, until there is none', () => {
+    let s = grant(grant(match(), 0, [5, 12]), 0, [6, 8, 9], 1);
+    const [before, all] = [s.players[0]!.cash, raisable(s, 0)];
+    const advice: string[] = [];
+    for (let a = raiseNext(s, 0); a.t !== 'bankrupt'; a = raiseNext(s, 0)) {
+      advice.push(`${a.t} ${'space' in a ? a.space : ''}`);
+      s = act(s, 0, a).state;
+    }
+    // Single properties first, the cheapest of them first; a complete colour and its houses last.
+    expect(advice).toEqual(['mortgage 12', 'mortgage 5', 'sell 6', 'sell 8', 'sell 9', 'mortgage 6', 'mortgage 8', 'mortgage 9']);
+    expect(s.players[0]!.cash - before).toBe(all);
+  });
   it('stops a debtor giving things away', () => {
     const s = roll(doomed(), [1, 2]).state;
     expect(() => act(s, 0, { t: 'offer', to: 2, give: side(0, [5]), want: side() })).toThrow();
@@ -495,6 +507,11 @@ describe('settings', () => {
     expect(presetOf({ ...CLASSIC, startCash: 1550 })).toBeNull();
     // Another board or currency is a matter of taste, not of rules.
     expect(presetOf({ ...presetRules('short'), board: 'london', currency: '\u00a3' })).toBe('short');
+  });
+  it('names the preset a host started from, and what is different', () => {
+    expect(closestPreset({ ...presetRules('long'), board: 'world' })).toEqual({ id: 'long', changed: [] });
+    const { id, changed } = closestPreset({ ...presetRules('short'), turnSeconds: 0, fairStart: false });
+    expect([id, changed.map((d) => d.label)]).toEqual(['short', ['Fair Start bonus', 'Time per decision']]);
   });
   it('opens a match kept by an older version', () => {
     const now = act(grant(match(), 1, [3]), 0, { t: 'offer', to: 1, give: side(100), want: side(0, [3]) }).state;

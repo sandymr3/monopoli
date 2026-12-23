@@ -13,6 +13,7 @@ import { savedMe } from '../net/identity.ts';
 import { reducedMotion } from '../store/prefs.ts';
 import { closeDialog } from '../store/ui.ts';
 import { Dialog } from './Dialog.tsx';
+import { useWidth } from './hooks.ts';
 
 export function SummaryDialog({ s }: { s: GameState }) {
   const table = useGame((g) => g.table)!;
@@ -42,20 +43,21 @@ export function SummaryDialog({ s }: { s: GameState }) {
       <div className="px-5 pb-5">
         <div className="flex items-center gap-4 rounded-xl border border-highlight bg-highlight/12 px-5 py-4">
           <span className="relative"><Avatar n={w.avatar} size="4.5rem" /><Token token={w.token} size="2rem" className="absolute -right-2 -bottom-2" /></span>
-          <div className="min-w-0 pl-1"><p className="flex items-center gap-1.5 text-[13px] font-semibold text-note"><Trophy className="size-4" />Winner</p><p className="truncate font-display text-3xl leading-tight font-semibold" data-testid="winner">{w.name}{w.id === seat && ', you won!'}</p><p className="text-soft">{OVER_TEXT[s.over!.why]}, worth {m(worth(s, w.id).total)}</p></div>
+          <div className="min-w-0 pl-1"><p className="flex items-center gap-1.5 text-[13px] font-semibold text-note"><Trophy className="size-4" />Winner</p><p className="font-display text-2xl leading-tight font-semibold wrap-anywhere sm:text-3xl" data-testid="winner">{w.name}{w.id === seat && ', you won!'}</p><p className="text-soft">{OVER_TEXT[s.over!.why]}, worth {m(worth(s, w.id).total)}</p></div>
         </div>
-        <dl className="num mt-4 grid grid-cols-3 gap-3 sm:grid-cols-6">{facts.map(([k, v]) => <div key={k}><dt className="text-[12.5px] text-faint">{k}</dt><dd className="font-display text-lg font-medium">{v}</dd></div>)}</dl>
+        <dl className="num mt-4 grid grid-cols-3 gap-3 sm:grid-cols-6">{facts.map(([k, v]) => <div key={k}><dt className="text-[13px] text-faint">{k}</dt><dd className="font-display text-lg font-medium">{v}</dd></div>)}</dl>
         <WorthChart s={s} />
         <div className="mt-5 overflow-x-auto" tabIndex={0} role="region" aria-label="Final standings">
-          <table className="num w-full min-w-[42rem] text-[14px]">
-            <thead><tr className="text-right text-[12.5px] text-faint [&_th]:pb-1.5 [&_th]:font-normal"><th className="text-left">Player</th><th>Cash</th><th>Net worth</th><th>Properties</th><th>Rent collected</th><th>Best rent</th><th>Spent</th><th>Turns</th></tr></thead>
+          {/* On a phone only what decides the match. The rest is in everyone's properties. */}
+          <table className="num w-full text-[14px] md:min-w-[42rem] max-md:[&_:is(td,th):nth-child(n+5)]:hidden">
+            <thead><tr className="text-right text-[13px] text-faint [&_th]:pb-1.5 [&_th]:font-normal"><th className="text-left">Player</th><th>Net worth</th><th>Cash</th><th>Properties</th><th>Rent collected</th><th>Best rent</th><th>Spent</th><th>Turns</th></tr></thead>
             <tbody>
               {standings(s).map((p, k) => {
                 const x = s.players[p]!;
                 return (
                   <tr key={p} className={cx('border-t border-line text-right [&_td]:py-2', p === seat && 'bg-accent/8')}>
-                    <td className="flex items-center gap-2.5 text-left"><span className="w-4 text-faint">{k + 1}</span><Avatar n={x.avatar} size="1.75rem" /><span className="font-medium">{x.name}</span>{x.out && <span className="text-[12.5px] text-faint">{x.out.why === 'forfeit' ? 'left' : 'bankrupt'}</span>}</td>
-                    <td>{m(x.cash)}</td><td className="font-medium">{m(x.out ? 0 : worth(s, p).total)}</td><td>{owned(s, p).length}</td><td>{m(x.stats.rentIn)}</td><td>{m(x.stats.bestRent)}</td><td>{m(x.stats.spent)}</td><td>{x.stats.turns}</td>
+                    <td className="flex items-center gap-2.5 text-left"><span className="w-4 text-faint">{k + 1}</span><Avatar n={x.avatar} size="1.75rem" /><span className="font-medium">{x.name}</span>{x.out && <span className="text-[13px] text-faint">{x.out.why === 'forfeit' ? 'left' : 'bankrupt'}</span>}</td>
+                    <td className="font-medium">{m(x.out ? 0 : worth(s, p).total)}</td><td>{m(x.cash)}</td><td>{owned(s, p).length}</td><td>{m(x.stats.rentIn)}</td><td>{m(x.stats.bestRent)}</td><td>{m(x.stats.spent)}</td><td>{x.stats.turns}</td>
                   </tr>
                 );
               })}
@@ -73,11 +75,11 @@ function WorthChart({ s }: { s: GameState }) {
   const [at, setAt] = useState<number | null>(null);
   const [asTable, setAsTable] = useState(false);
   const box = useRef<SVGSVGElement>(null);
+  const [room, W] = useWidth(320);
   const rounds = useMemo(() => [...s.track, s.players.map((p) => (p.out ? 0 : worth(s, p.id).total))], [s]);
   if (rounds.length < 3) return null;
-  const W = 800;
   const H = 230;
-  const L = 52;
+  const L = 42;
   const B = 24;
   const max = Math.max(...rounds.flat(), 1);
   const step = [500, 1000, 2000, 2500, 5000, 10000, 20000, 50000].find((x) => max / x <= 4) ?? 100000;
@@ -95,7 +97,7 @@ function WorthChart({ s }: { s: GameState }) {
     const r = box.current!.getBoundingClientRect();
     setAt(Math.max(0, Math.min(rounds.length - 1, Math.round((((cx - r.left) / r.width) * W - L) / ((W - L - 12) / (rounds.length - 1))))));
   };
-  const every = Math.ceil(rounds.length / 8);
+  const every = Math.ceil((rounds.length * 70) / W);
   return (
     <section className="mt-5" aria-label="Net worth by round">
       <div className="flex items-center justify-between"><h3 className="text-[15px]">Net worth by round</h3><button type="button" className="btn btn-quiet btn-sm" onClick={() => setAsTable(!asTable)}>{asTable ? 'Show the chart' : 'Show as a table'}</button></div>
@@ -106,12 +108,12 @@ function WorthChart({ s }: { s: GameState }) {
             <tbody>{rounds.map((r, i) => <tr key={i} className="border-t border-line"><td className="py-1 text-left">{name(i)}</td>{order.map((p) => <td key={p} className="px-2">{money(r[p]!, s.rules)}</td>)}</tr>)}</tbody></table>
         </div>
       ) : (
-        <div className="relative mt-2">
-          <svg ref={box} viewBox={`0 0 ${W} ${H}`} className="w-full touch-pan-y" role="img" tabIndex={0} aria-label={`Net worth from round 1 to the end. ${order.map((p) => `${s.players[p]!.name} finished with ${money(rounds.at(-1)![p]!, s.rules)}`).join(', ')}.`}
+        <div ref={room} className="relative mt-2">
+          <svg ref={box} viewBox={`0 0 ${W} ${H}`} className="block w-full touch-pan-y" role="img" tabIndex={0} aria-label={`Net worth from round 1 to the end. ${order.map((p) => `${s.players[p]!.name} finished with ${money(rounds.at(-1)![p]!, s.rules)}`).join(', ')}.`}
             onPointerMove={(e) => point(e.clientX)} onPointerDown={(e) => point(e.clientX)} onPointerLeave={() => setAt(null)} onBlur={() => setAt(null)}
             onKeyDown={(e) => { const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0; if (d) { e.preventDefault(); setAt(Math.max(0, Math.min(rounds.length - 1, (at ?? (d > 0 ? -1 : rounds.length)) + d))); } }}>
-            {Array.from({ length: top / step + 1 }, (_, k) => k * step).map((v) => <g key={v}><path d={`M${L} ${y(v)}H${W - 12}`} stroke={v ? 'var(--line)' : 'var(--edge)'} /><text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize="12" fill="var(--faint)">{v >= 1000 ? `${v / 1000}k` : v}</text></g>)}
-            {rounds.map((_, i) => (i % every === 0 && i < rounds.length - 1 ? <text key={i} x={x(i)} y={H - 5} textAnchor="middle" fontSize="12" fill="var(--faint)">{i + 1}</text> : null))}
+            {Array.from({ length: top / step + 1 }, (_, k) => k * step).map((v) => <g key={v}><path d={`M${L} ${y(v)}H${W - 12}`} stroke={v ? 'var(--line)' : 'var(--edge)'} /><text x={L - 8} y={y(v) + 4} textAnchor="end" fontSize="13" fill="var(--faint)">{v >= 1000 ? `${v / 1000}k` : v}</text></g>)}
+            {rounds.map((_, i) => (i % every === 0 && i < rounds.length - 1 ? <text key={i} x={x(i)} y={H - 5} textAnchor="middle" fontSize="13" fill="var(--faint)">{i + 1}</text> : null))}
             {[...order].reverse().map((p) => <path key={p} d={line(p)} fill="none" stroke={inkOfToken(s.players[p]!.token)} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />)}
             {at !== null && <><path d={`M${x(at)} 8V${H - B}`} stroke="var(--edge)" />{order.map((p) => rounds[at]![p]! > 0 && <circle key={p} cx={x(at)} cy={y(rounds[at]![p]!)} r="4.5" fill={inkOfToken(s.players[p]!.token)} stroke="var(--surface)" strokeWidth="2" />)}</>}
           </svg>

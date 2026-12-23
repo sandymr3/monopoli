@@ -1,61 +1,18 @@
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ArrowDownLeft, ZoomIn, ZoomOut } from 'lucide-react';
-import { BOARD, spaceName, type BoardId, type GameState } from '@meridian/game';
-import { inkOf } from '../art/colors.ts';
-import { SpaceIcon } from '../art/SpaceIcon.tsx';
+import { ZoomIn, ZoomOut } from 'lucide-react';
+import { BOARD, type GameState } from '@meridian/game';
 import { Token } from '../art/Token.tsx';
-import { money } from '../lib/format.ts';
-import { cellOf, sideOf, spot } from '../lib/spots.ts';
+import { cellOf, spot } from '../lib/spots.ts';
 import { stepMs } from '../present/timing.ts';
 import { useGame } from '../store/game.ts';
 import { openDialog } from '../store/ui.ts';
-import { Hotel, House } from './bits.tsx';
+import { blank, look, Print, type Space } from './Cell.tsx';
 
-/** Where the long words of the built-in names may break. The printed board breaks Mediterranean, too. */
-const BREAKS: Record<string, string> = {
-  Mediterranean: 'Mediter\u00adranean', Connecticut: 'Connec\u00adticut', Pennsylvania: 'Pennsyl\u00advania', Northumberland: 'Northum\u00adber\u00adland',
-  Whitechapel: 'White\u00adchapel', Pentonville: 'Penton\u00adville', Marlborough: 'Marl\u00adborough', Marylebone: 'Maryle\u00adbone', Community: 'Commu\u00adnity',
-};
-const breakable = (name: string): string => name.replace(/\p{L}{9,}/gu, (w) => BREAKS[w] ?? w).replace('B. & O.', 'B.\u00a0&\u00a0O.');
-
-const Houses = memo(({ n }: { n: number }) => <span className="houses">{n === 5 ? <Hotel className="" /> : Array.from({ length: n }, (_, k) => <House key={k} className="" />)}</span>);
-
-interface CellProps { i: number; board: BoardId; name: string; price: string; owner: number | null; houses: number; mortgaged: boolean; lit: string; label: string }
-const Cell = memo(function Cell({ i, board, name, price, owner, houses, mortgaged, lit, label }: CellProps) {
-  const s = BOARD[i]!;
-  const { col, row } = cellOf(i);
-  const corner = i % 10 === 0;
-  return (
-    <button type="button" className="cell" style={{ gridColumn: col + 1, gridRow: row + 1, ...(s.group && { '--tone': inkOf(i) }) } as React.CSSProperties} aria-label={label} onClick={() => openDialog({ k: 'space', space: i })}
-      data-space={i} data-kind={s.kind} data-side={corner ? undefined : sideOf(i)} data-lit={lit} data-mortgaged={mortgaged}>
-      {corner ? <Corner i={i} board={board} name={name} price={price} /> : (
-        <>
-          {s.group && <span className="band" />}
-          <span className="face">
-            <span className="name">{breakable(name)}</span>
-            <span className="foot">
-              <SpaceIcon i={i} board={board} className="icon" />
-              {mortgaged ? <span className="price off">Mortgaged</span> : price && <span className="price num">{price}</span>}
-            </span>
-          </span>
-          {houses > 0 && <Houses n={houses} />}
-          {owner !== null && <Token token={owner} size="var(--badge)" className="badge" />}
-        </>
-      )}
-    </button>
-  );
+const Cell = memo(function Cell({ label, ...space }: Space & { label: string }) {
+  const { col, row } = cellOf(space.i);
+  const { style, ...rest } = look(space);
+  return <button type="button" {...rest} style={{ ...style, gridColumn: col + 1, gridRow: row + 1 }} aria-label={label} data-space={space.i} onClick={() => openDialog({ k: 'space', space: space.i })}><Print {...space} /></button>;
 });
-
-function Corner({ i, board, name, price }: { i: number; board: BoardId; name: string; price: string }) {
-  if (i === 0) return <span className="face"><span className="price num">{price}</span><span className="go">{name}</span><svg className="arrow" viewBox="0 0 62 16" fill="currentColor"><path d="M14 0v5h48v6H14v5L0 8z" /></svg></span>;
-  if (i === 10) return <><span className="lockup"><span className="name">{name}</span><span className="bars" /></span><span className="name visiting">Just visiting</span></>;
-  return (
-    <span className="face">
-      <span className="name">{name}</span>
-      <span className="foot"><SpaceIcon i={i} board={board} className="icon" />{i === 30 && <ArrowDownLeft className="arrow" strokeWidth={3} />}</span>
-    </span>
-  );
-}
 
 export function Board({ s, children }: { s: GameState; children?: ReactNode }) {
   const landed = useGame((g) => g.landed);
@@ -73,13 +30,11 @@ export function Board({ s, children }: { s: GameState; children?: ReactNode }) {
       <div className="board">
         {BOARD.map((sp) => {
           const o = s.own[sp.i];
-          const name = spaceName(s.rules, sp.i);
-          const tax = sp.i === 4 ? s.rules.incomeTax : sp.i === 38 ? s.rules.luxuryTax : 0;
-          const price = sp.price ? money(sp.price, s.rules) : tax ? `Pay ${money(tax, s.rules)}` : sp.i === 0 && s.rules.goSalary ? `Collect ${money(s.rules.goSalary, s.rules)}` : '';
+          const space = blank(s.rules, sp.i);
           const owner = o ? s.players[o.owner]! : null;
           const here = s.players.filter((p) => !p.out && p.pos === sp.i).map((p) => p.name);
-          const label = `${name}${price ? `, ${price}` : ''}${owner ? `, owned by ${owner.name}` : sp.price ? ', for sale' : ''}${o?.houses ? (o.houses === 5 ? ', hotel' : `, ${o.houses} houses`) : ''}${o?.mortgaged ? ', mortgaged' : ''}${here.length ? `. Here: ${here.join(', ')}` : ''}`;
-          return <Cell key={sp.i} i={sp.i} board={s.rules.board} name={name} price={price} owner={owner?.token ?? null} houses={o?.houses ?? 0} mortgaged={o?.mortgaged ?? false} label={label} lit={lit === sp.i ? 'land' : dest === sp.i ? 'dest' : current === sp.i ? 'active' : ''} />;
+          const label = `${space.name}${space.price ? `, ${space.price}` : ''}${owner ? `, owned by ${owner.name}` : sp.price ? ', for sale' : ''}${o?.houses ? (o.houses === 5 ? ', hotel' : `, ${o.houses} houses`) : ''}${o?.mortgaged ? ', mortgaged' : ''}${here.length ? `. Here: ${here.join(', ')}` : ''}`;
+          return <Cell key={sp.i} {...space} owner={owner?.token ?? null} houses={o?.houses ?? 0} mortgaged={o?.mortgaged ?? false} label={label} lit={lit === sp.i ? 'land' : dest === sp.i ? 'dest' : current === sp.i ? 'active' : ''} />;
         })}
         <div className="centre">{children}</div>
       </div>
@@ -142,7 +97,7 @@ export function ZoomBoard({ children }: { children: ReactNode }) {
       >
         <div style={{ width: `${zoom * 100}%`, padding: 5 }}>{children}</div>
       </div>
-      <button type="button" style={zoom > 1.05 ? { right: 8, bottom: 8 } : { right: '15.5%', top: '46%' }} className="absolute z-10 grid size-10 place-items-center rounded-full border border-edge bg-raised text-ink shadow-panel" aria-label={zoom > 1.05 ? 'Show the whole board' : 'Zoom in on the board'} onClick={() => setZoom(zoom > 1.05 ? 1 : 2.2)}>{zoom > 1.05 ? <ZoomOut className="size-5" /> : <ZoomIn className="size-5" />}</button>
+      <button type="button" style={zoom > 1.05 ? { right: 8, bottom: 8 } : { right: '15.5%', top: '46%' }} className="absolute z-10 grid size-11 place-items-center rounded-full border border-edge bg-raised text-ink shadow-panel" aria-label={zoom > 1.05 ? 'Show the whole board' : 'Zoom in on the board'} onClick={() => setZoom(zoom > 1.05 ? 1 : 2.2)}>{zoom > 1.05 ? <ZoomOut className="size-5" /> : <ZoomIn className="size-5" />}</button>
     </div>
   );
 }

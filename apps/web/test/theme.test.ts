@@ -100,18 +100,26 @@ describe('street colours', () => {
   });
 });
 
-describe('one place for colours', () => {
+describe('the source', () => {
   const files = readdirSync(new URL('../src', import.meta.url), { recursive: true, encoding: 'utf8' }).filter((f) => /\.(tsx?|css)$/.test(f));
-  it('writes them only in theme.css, apart from the portraits and the QR code', () => {
+  it('writes colours only in theme.css, apart from the portraits and the QR code', () => {
     const own = /theme\.css$|Avatar\.tsx$|QrCode\.tsx$/;
     const found = files.filter((f) => !own.test(f)).flatMap((f) => [...read(`src/${f}`).matchAll(/#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab)\(/gi)].map((m) => `${f}: ${m[0]}`));
     expect(found).toEqual([]);
   });
-  it('uses only names that exist', () => {
+  it('uses only names of colours that exist', () => {
     const known = new Set([...css.matchAll(/--([\w-]+):/g)].map((m) => m[1]!));
     // Set by the elements themselves.
-    const local = /^(tone|w|s|at|hop|turn|dx|dy|spin|x|y|k|small-|rule|band|badge|gap|font-|radius-|shadow-)/;
+    const local = /^(tone|w|s|at|hop|turn|dx|dy|spin|x|y|k|small-|rule|band|badge|gap|box|font-|radius-|shadow-)/;
     const found = files.flatMap((f) => [...read(`src/${f}`).matchAll(/var\(--([a-z][\w-]*\w)\b(?!-?\$)/g)].filter((m) => !known.has(m[1]!) && !local.test(m[1]!)).map((m) => `${f}: ${m[1]}`));
+    expect(found).toEqual([]);
+  });
+  it('has no text smaller than 13px, except on the board, which is measured in the browser', () => {
+    const size = /\btext-(xs)\b|\btext-\[([\d.]+)(px|r?em)\]|\bfont-?[Ss]ize(?::\s*|=)['"{]*([\d.]+)(px|r?em)?/g;
+    const found = files.filter((f) => f !== 'board.css').flatMap((f) => [...read(`src/${f}`).matchAll(size)].filter((m) => {
+      const [n, unit] = m[1] ? [12, 'px'] : [Number(m[2] ?? m[4]), m[3] ?? m[5]];
+      return n * (unit?.endsWith('em') ? 16 : 1) < 13;
+    }).map((m) => `${f}: ${m[0]}`));
     expect(found).toEqual([]);
   });
   it('starts in the colours of the table', () => {

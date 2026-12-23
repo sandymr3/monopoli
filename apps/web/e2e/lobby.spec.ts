@@ -1,17 +1,26 @@
 import { expect, test } from '@playwright/test';
-import { create, join, live, open, pair, playUntil, press, start } from './helpers.ts';
+import { advanced, create, join, live, open, pair, playUntil, press, start } from './helpers.ts';
 
 test('only the host can change the rules, and everyone sees them', async ({ context }) => {
   const { host, guest } = await pair(context);
-  await expect(guest.getByRole('switch')).toHaveCount(0);
   await host.getByRole('radio', { name: /^Short/ }).click();
-  await expect(guest.getByRole('radio', { name: /^Short/ })).toHaveAttribute('aria-checked', 'true');
-  await host.getByRole('tab', { name: 'Turns' }).click();
+  const short = guest.getByRole('radio', { name: /^Short/ });
+  await expect(short).toHaveAttribute('aria-checked', 'true');
+  for (const p of [host, guest]) {
+    await advanced(p);
+    await p.getByRole('tab', { name: 'Turns' }).click();
+  }
+  await expect(guest.getByRole('switch')).toHaveCount(0);
   await host.getByLabel('Time per decision', { exact: true }).selectOption('Unlimited');
-  await guest.getByRole('tab', { name: 'Turns' }).click();
   await expect(guest.locator('[data-rule=turnSeconds]')).toContainText('Unlimited');
-  await host.getByRole('button', { name: /Restore/ }).click();
-  await expect(guest.getByRole('radio', { name: /^Fair Start/ })).toHaveAttribute('aria-checked', 'true');
+  // What differs from the preset is said on it, and listed even while the rules are folded away.
+  await advanced(guest);
+  await expect(guest.locator('[data-rule]')).toHaveCount(0);
+  await expect(short).toContainText('With 1 change');
+  await expect(guest.getByRole('list', { name: 'Changed rules' })).toHaveText('Time per decision: Unlimited');
+  await host.getByRole('button', { name: 'Undo the change' }).click();
+  await expect(guest.getByRole('list', { name: 'Changed rules' })).toHaveCount(0);
+  await expect(short).toHaveAttribute('aria-checked', 'true');
 });
 
 test('the board the host picks is the board everyone plays on', async ({ context }) => {
@@ -29,13 +38,13 @@ test('the board the host picks is the board everyone plays on', async ({ context
 
 test('the rules that were set are the rules that are played', async ({ context }) => {
   const { host, guest } = await pair(context);
+  await advanced(host);
   await host.getByLabel('Starting cash, exact').fill('2222');
   await host.getByLabel('Starting cash, exact').press('Enter');
   await host.getByRole('switch', { name: 'Fair Start bonus' }).click();
   await host.getByRole('tab', { name: 'Property' }).click();
   await host.getByRole('switch', { name: 'Auctions' }).click();
   await host.getByRole('switch', { name: 'Trading' }).click();
-  await host.getByRole('tab', { name: 'Extras' }).click();
   await host.getByRole('button', { name: /^Property names/ }).click();
   await host.getByLabel('Mediterranean Avenue').fill('Our Street');
   await host.getByRole('button', { name: 'Save names' }).click();
@@ -91,7 +100,7 @@ test('someone who arrives during a match watches it', async ({ context }) => {
   const late = await open(context, undefined, 'Wanda');
   await late.getByLabel('Room code or link').fill(code);
   await late.getByRole('button', { name: 'Join', exact: true }).click();
-  await expect(late.getByText('Watching', { exact: true })).toBeVisible();
+  await expect(late.getByText('You are watching this match.')).toBeVisible();
   await expect(late.getByTestId('board')).toBeVisible();
   await expect(late.getByRole('button', { name: 'Roll dice' })).toHaveCount(0);
 });
