@@ -104,7 +104,7 @@ async function show(e: GameEvent, final: GameState): Promise<void> {
   const name = (p: number) => final.players[p]!.name;
   switch (e.t) {
     case 'begin':
-      patch((s) => { s.begun = true; s.order = e.order; });
+      patch((s) => { s.begun = true; s.order = e.order; s.turn.p = e.order[0]!; });
       sfx.event();
       return banner({ k: 'order', order: e.order }, ms);
     case 'deal':

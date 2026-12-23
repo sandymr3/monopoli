@@ -22,6 +22,11 @@ group('wording', () => {
     const built: GameEvent = { t: 'build', p: 0, space: 39, houses: 5 };
     expect([describe(built, s)!.text, describe(built, { ...s, rules: { ...s.rules, board: 'world' } })!.text]).toEqual(['Ada built a hotel on Mayfair.', 'Ada built a hotel in Montreal.']);
   });
+  it('tells a visit to Jail from being locked up', () => {
+    const move = (to: number, how: 'walk' | 'back' | 'jail') => describe({ t: 'move', p: 0, from: 4, to, how }, match())?.text;
+    expect([move(10, 'walk'), move(10, 'back'), move(10, 'jail'), move(24, 'walk'), move(1, 'back')])
+      .toEqual(['Ada is just visiting Jail.', 'Ada is just visiting Jail.', undefined, 'Ada moved to Illinois Avenue.', 'Ada went back to Mediterranean Avenue.']);
+  });
   it('uses the names the host gave', () => {
     const s = match();
     s.rules = { ...s.rules, names: { ...s.rules.names, 1: 'Our Street' } };

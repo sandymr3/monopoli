@@ -1,6 +1,6 @@
 import { Activity, Building2, ChevronDown, Eye, Handshake, MessageCircle, ScrollText, ShieldCheck, Sparkles, Timer, UsersRound, Volume2, VolumeX, WifiOff } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
-import { BOARD, BOARDS, DECK_NAMES, prompt, spaceName, type GameState } from '@meridian/game';
+import { BOARD, BOARDS, DECK_NAMES, JAIL, prompt, spaceName, type GameState } from '@meridian/game';
 import { formatRoomCode } from '@meridian/net';
 import { Emblem, Mark } from '../art/Emblem.tsx';
 import { Icon, SpaceIcon } from '../art/SpaceIcon.tsx';
@@ -17,7 +17,7 @@ import { Dialog } from './Dialog.tsx';
 import { Dice } from './Dice.tsx';
 import { useLayout, useMedia, useSound } from './hooks.ts';
 import { HELP, ItemButton, leaveItem, MenuButton, OPTIONS, THEME, type MenuItem } from './Menu.tsx';
-import { Centrepiece, Flights, OfferAlert } from './Overlays.tsx';
+import { Centrepiece, Flights, OfferAlert, OfferNotice } from './Overlays.tsx';
 import { CopyButton, Swatch } from './bits.tsx';
 import { rentNow } from './Deed.tsx';
 import { Players, PlayerStrip } from './Players.tsx';
@@ -74,7 +74,7 @@ export function Match() {
         <div className="grid h-full gap-2 pt-1 pr-[max(4px,env(safe-area-inset-right))] pl-[max(4px,env(safe-area-inset-left))]" style={{ gridTemplateColumns: 'min(100dvh - 8px - env(safe-area-inset-bottom), 100vw - 19rem - env(safe-area-inset-left) - env(safe-area-inset-right)) minmax(0, 1fr)' }}>
           <div className="self-center"><SmallBoard s={s} /></div>
           <div className="flex min-h-0 flex-col">
-            <Bar s={s} />
+            <Bar s={s} offers />
             <Notices s={s} seat={seat} />
             <PlayerStrip s={s} />
             <div className="min-h-0 flex-1 overflow-y-auto pr-1 pb-2"><Stage /><ReactionBar className="mt-1.5" /></div>
@@ -83,7 +83,7 @@ export function Match() {
         </div>
       ) : (
         <div className="flex h-full flex-col">
-          <Bar s={s} className="px-3" />
+          <Bar s={s} offers className="px-3" />
           <Notices s={s} seat={seat} />
           <PlayerStrip s={s} />
           {layout === 'tall' ? (
@@ -91,13 +91,15 @@ export function Match() {
           ) : (
             <div className="min-h-0 flex-1 overflow-y-auto">
               <div className="mx-auto w-full max-w-[min(100%,calc(100dvh-20rem))]"><SmallBoard s={s} /></div>
-              <div className="mx-auto max-w-xl px-2 pt-2 pb-3"><Stage /><ReactionBar className="mt-2" /></div>
+              {/* It keeps to the foot of the screen when there is no room for all of it under the board, so its buttons are always in view. */}
+              <div className="sticky bottom-0 z-20 mx-auto max-w-xl px-2 py-2"><Stage /></div>
+              <ReactionBar className="mx-auto max-w-xl px-2 pb-3" />
             </div>
           )}
           <PhoneNav s={s} seat={seat} />
         </div>
       )}
-      <OfferAlert className={layout === 'side' ? 'bottom-3 left-3' : layout === 'stack' || layout === 'tall' ? 'top-28 right-3' : 'right-3 bottom-3'} />
+      {(layout === 'three' || layout === 'two') && <OfferAlert />}
       <Flights />
     </div>
   );
@@ -140,7 +142,7 @@ function Here({ s }: { s: GameState }) {
     <button type="button" className="here" onClick={() => openDialog({ k: 'space', space: i })}>
       {BOARD[i]!.group ? <Swatch i={i} className="h-7 w-3.5" /> : <SpaceIcon i={i} board={s.rules.board} className="size-7 flex-none text-soft" />}
       <span className="min-w-0">
-        <b className="block truncate font-display text-[15px] leading-tight font-semibold">{spaceName(s.rules, i)}</b>
+        <b className="block truncate font-display text-[15px] leading-tight font-semibold">{i === JAIL && !s.players[s.turn.p]!.jailed && 'Just visiting '}{spaceName(s.rules, i)}</b>
         {price > 0 && <span className="num block truncate text-[13px] leading-tight text-soft">{o ? `${o.owner === seat ? 'Yours' : s.players[o.owner]!.name}, ${o.mortgaged ? 'mortgaged' : `rent ${rentNow(s, i)}`}` : `For sale, ${money(price, s.rules)}`}</span>}
       </span>
     </button>
@@ -209,9 +211,16 @@ function Buttons({ open }: { open?: boolean }) {
     </div>
   );
 }
-/** Where the match is at, and the buttons, in one row. */
-function Bar({ s, className = '' }: { s: GameState; className?: string }) {
-  return <header className={cx('@container flex h-12 flex-none items-center gap-3', className)}><h1 className="sr-only">{TITLE}</h1><Round s={s} /><Buttons /></header>;
+/** Where the match is at, and the buttons, in one row. With `offers`, a new trade offer is shown there too, on a phone in the place of the clock. */
+function Bar({ s, offers, className = '' }: { s: GameState; offers?: boolean; className?: string }) {
+  return (
+    <header className={cx('group/bar @container flex h-12 flex-none items-center gap-3', className)}>
+      <h1 className="sr-only">{TITLE}</h1>
+      <div className="@max-[34rem]:group-has-data-offer/bar:hidden"><Round s={s} /></div>
+      {offers && <OfferNotice />}
+      <Buttons />
+    </header>
+  );
 }
 function Brand({ s }: { s: GameState }) {
   const code = useGame((g) => g.code);

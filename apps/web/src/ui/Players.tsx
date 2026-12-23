@@ -8,6 +8,7 @@ import { count, cx, money } from '../lib/format.ts';
 import { useGame, type Tx } from '../store/game.ts';
 import { openDialog } from '../store/ui.ts';
 import { Cash, SetBars } from './bits.tsx';
+import { useMedia } from './hooks.ts';
 
 const inTurn = (s: GameState): number[] => (s.begun ? s.order : s.players.map((p) => p.id));
 
@@ -17,15 +18,17 @@ export function Players({ s, pairs }: { s: GameState; pairs?: boolean }) {
   const tx = useGame((g) => g.tx);
   const watchers = useGame((g) => g.room?.members.filter((m) => m.spectator && m.peer).length ?? 0);
   const order = inTurn(s);
+  // Many players in a low window: the properties move up a line, so that everyone is still in view.
+  const low = useMedia(`(max-height: ${144 + 83 * order.length}px)`) && !pairs;
   return (
     <section aria-label="Players" className={cx('grid gap-1.5', pairs && 'grid-cols-2')}>
-      {order.map((p) => <Card key={p} s={s} p={p} mine={p === seat} tx={tx[p]} tight={order.length > 6} />)}
+      {order.map((p) => <Card key={p} s={s} p={p} mine={p === seat} tx={tx[p]} tight={order.length > 5} low={low} />)}
       {watchers > 0 && <p className="flex items-center gap-1.5 px-1 text-[13px] text-faint"><Eye className="size-4" />{watchers} watching</p>}
     </section>
   );
 }
 
-const Card = memo(function Card({ s, p, mine, tx, tight }: { s: GameState; p: number; mine: boolean; tx: Tx | undefined; tight: boolean }) {
+const Card = memo(function Card({ s, p, mine, tx, tight, low }: { s: GameState; p: number; mine: boolean; tx: Tx | undefined; tight: boolean; low: boolean }) {
   const me = s.players[p]!;
   const turn = s.begun && !s.over && s.turn.p === p;
   const risk = danger(s, p);
@@ -50,14 +53,15 @@ const Card = memo(function Card({ s, p, mine, tx, tight }: { s: GameState; p: nu
                 {me.jailed && <span className="inline-flex items-center gap-1 text-note"><Lock />In Jail</span>}
                 {me.awaySince !== null && <span className="inline-flex items-center gap-1 text-bad"><WifiOff />Offline</span>}
                 {risk !== 'ok' && <span className={cx('inline-flex items-center gap-1', risk === 'critical' ? 'text-bad' : 'text-note')} title={risk === 'critical' ? 'One bad landing could bankrupt them' : undefined}><AlertTriangle />{risk === 'critical' ? 'At risk' : 'Low cash'}</span>}
+                {low && <SetBars s={s} p={p} className="min-w-0 !flex-nowrap overflow-hidden" />}
                 {tx ? <span key={tx.key} className={cx('num ml-auto font-medium', tx.amount > 0 ? 'text-good' : 'text-bad')} title={WHY[tx.why]} style={{ animation: 'rise .3s' }}>{tx.amount > 0 ? '+' : ''}{money(tx.amount, s.rules)}</span>
-                  : <span className="num ml-auto">worth {total}</span>}
+                  : !low && <span className="num ml-auto">worth {total}</span>}
               </>
             )}
           </span>
         </span>
       </span>
-      {!me.out && <SetBars s={s} p={p} className="mt-1.5" />}
+      {!me.out && !low && <SetBars s={s} p={p} className="mt-1.5" />}
     </button>
   );
 });

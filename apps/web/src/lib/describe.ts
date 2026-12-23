@@ -1,5 +1,5 @@
 /** Match events in words, sorted into the kinds the activity feed can filter by. */
-import { DECK_NAMES, GROUP_NAMES, spaceName, type EventKind, type GameEvent, type GameState, type OverReason, type PayReason, type Side } from '@meridian/game';
+import { DECK_NAMES, GROUP_NAMES, JAIL, spaceName, type EventKind, type GameEvent, type GameState, type OverReason, type PayReason, type Side } from '@meridian/game';
 import { count, money } from './format.ts';
 
 export type FeedKind = 'move' | 'property' | 'money' | 'trade' | 'jail' | 'special' | 'out';
@@ -47,7 +47,7 @@ export function describe(e: GameEvent, s: GameState): Line | null {
     case 'begin': return { kind: 'special', p: null, text: `Turn order: ${e.order.map(name).join(', ')}.` };
     case 'deal': return { kind: 'property', p: e.p, text: `${name(e.p)} was dealt ${e.spaces.map(at).join(' and ')}.` };
     case 'roll': return { kind: 'move', p: e.p, text: `${name(e.p)} rolled ${e.dice[0]} + ${e.dice[1]}${e.dice[0] === e.dice[1] ? ', doubles' : ''}${e.why === 'utility' ? ' for the utility' : ''}.` };
-    case 'move': return e.how === 'jail' ? null : { kind: 'move', p: e.p, text: `${name(e.p)} ${e.how === 'back' ? 'went back' : 'moved'} to ${at(e.to)}.` };
+    case 'move': return e.how === 'jail' ? null : { kind: 'move', p: e.p, text: `${name(e.p)} ${e.to === JAIL ? 'is just visiting' : e.how === 'back' ? 'went back to' : 'moved to'} ${at(e.to)}.` };
     case 'pay': {
       if (e.why === 'buy' || e.why === 'auction' || e.why === 'build' || e.why === 'sell' || e.why === 'mortgage' || e.why === 'unmortgage' || e.why === 'trade') return null; // told by their own events
       const amount = e.amount;

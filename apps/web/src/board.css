@@ -105,14 +105,41 @@
   /* Behind a drawn card, so nothing else in the middle asks to be read. */
   .card-veil { position: absolute; inset: 0; z-index: 20; display: grid; place-items: center; perspective: 900px; background: color-mix(in oklab, var(--centre), transparent 18%); animation: fade 0.2s; }
   .here { display: none; }
+  /* The decision panel, on the middle of a large board or below a small one. */
+  .stage { container: stage / inline-size; padding: 0.75rem; }
   /* What is for sale: beside its deed where there is room, else in a few lines so the dice stay in view. */
   .buy-deed, .buy-tag { display: none; }
+  .buy-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 0.75rem; }
+  .buy-top > [role='timer'] { grid-area: 1 / 2 / span 2; }
+  .buy-head { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 0.6rem; }
+  .buy-price { font-size: 1.25rem; }
   .buy-do { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.5rem; }
+  /* What is auctioned, and for how much: in two lines, or in one where the panel is wide but low. */
+  .lot { display: grid; grid-template: 'icon name ring' auto 'bid bid bid' auto / auto minmax(0, 1fr) auto; gap: 0.5rem 0.75rem; align-items: center; }
+  .lot-icon { grid-area: icon; }
+  .lot-name { grid-area: name; min-width: 0; }
+  .lot > [role='timer'] { grid-area: ring; }
+  .lot-bid { grid-area: bid; min-width: 0; display: flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.75rem; border-radius: 0.75rem; background: var(--page); }
+  .lot-sum { font-size: 1.375rem; }
+  .lot-top { margin-left: auto; min-width: 0; display: flex; align-items: center; gap: 0.5rem; }
+  @container stage (min-width: 25rem) {
+    .lot { grid-template: 'icon name bid ring' auto / auto minmax(0, 1fr) auto auto; }
+    .lot-bid { max-width: 13rem; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 0.6rem; padding: 0.2rem 0.75rem; }
+    .lot-bid > :first-child { grid-column: 1 / -1; line-height: 1.2; }
+    .lot-top .avatar { width: 1.35rem !important; height: 1.35rem !important; }
+  }
   @container board (min-width: 720px) {
+    .stage { padding: 0.875rem; }
     .buy { display: grid; grid-template-columns: 13rem minmax(0, 1fr); gap: 1rem; }
-    .buy-deed, .buy-tag { display: block; }
+    .buy-deed, .buy-tag, .buy-head { display: block; }
     .buy-name, .buy-more { display: none; }
+    .buy-price { font-size: 1.875rem; }
+    .buy-top > [role='timer'] { grid-area: 1 / 2; }
+    .buy-say { grid-column: 1 / -1; }
     .buy-do { grid-auto-flow: row; }
+    .lot { grid-template: 'icon name ring' auto 'bid bid bid' auto / auto minmax(0, 1fr) auto; }
+    .lot-bid { max-width: none; display: flex; gap: 0.6rem; padding: 0.5rem 0.875rem; }
+    .lot-sum { font-size: 1.75rem; }
   }
   /* A long question lies over the dice, so they are put away for as long as it takes. */
   @container board (max-width: 719.98px) { .centre:has([data-tall]) .dice-spot { visibility: hidden; } }

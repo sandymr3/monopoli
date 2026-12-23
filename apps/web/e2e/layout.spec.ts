@@ -8,6 +8,8 @@ import { advanced, create, menu, open, playUntil, seatOf, toRoll } from './helpe
 const SIZES = {
   desktop: [1440, 900, 770], laptop: [1280, 720, 690], window: [1366, 650, 620], landscape: [1024, 768, 690],
   tablet: [820, 1180, 790], phone: [390, 844, 370], small: [360, 640, 300], sideways: [844, 390, 365],
+  // Phones with the bars of a browser around the page.
+  'phone in a tab': [390, 664, 330], 'small phone in a tab': [375, 553, 215], 'sideways in a tab': [844, 340, 315],
 } as const;
 /** The settings of a browser with a window of this size: the small ones are phones, with fingers for a mouse. */
 const device = (width: number, height: number) => ({ viewport: { width, height }, serviceWorkers: 'block' as const, ...(Math.min(width, height) < 600 && { hasTouch: true, isMobile: true }) });
@@ -205,6 +207,103 @@ test('a phone has no accessibility problems either, and everything on it can be 
     await expect(page.locator('dialog[open]')).toHaveCount(0);
   }
   await ctx.close();
+});
+
+test('on a phone every decision is in view with all its buttons', async ({ browser }) => {
+  for (const [width, height] of [SIZES.phone, SIZES['phone in a tab'], SIZES['small phone in a tab'], SIZES['sideways in a tab']]) {
+    const ctx = await browser.newContext({ ...device(width, height), reducedMotion: 'reduce' });
+    const page = await open(ctx);
+    await page.getByRole('button', { name: 'Quick play' }).click();
+    const me = await seatOf(page);
+    await playUntil([page], (s) => toRoll(s, me));
+    await expect.poll(() => page.evaluate(() => window.game.getState().busy)).toBe(false);
+    const hidden = await page.evaluate(async (me) => {
+      const kept = structuredClone(window.game.getState().live!);
+      const other = (me + 1) % kept.players.length;
+      // The longest name a host can give, and something to sell.
+      kept.rules.names[39] = 'Northumberland Boulevard';
+      kept.own[39] = null;
+      for (const i of [31, 32, 34]) kept.own[i] = { owner: me, houses: 0, mortgaged: false, earned: 0 };
+      type S = typeof kept;
+      const spend = (cash: number, more: (s: S) => void) => (s: S) => { s.players[me]!.cash = cash; s.turn.canRoll = false; more(s); };
+      const decisions: Record<string, (s: S) => void> = {
+        roll: () => {},
+        jail: (s) => { Object.assign(s.players[me]!, { pos: 10, jailed: true, tries: 0, freeCards: ['chance'] }); },
+        buy: spend(1240, (s) => { s.buy = 39; }),
+        'too dear': spend(157, (s) => { s.buy = 39; }),
+        auction: spend(1240, (s) => { s.auction = { space: 39, bid: 1000, bidder: other, passed: [], deadline: 0 }; }),
+        rent: spend(157, (s) => { s.players[me]!.pardons = ['chance']; s.rent = { from: me, to: other, amount: 1100, space: 39 }; }),
+        debt: spend(157, (s) => { s.debts = [{ from: me, to: other, amount: 600, why: 'rent', space: 39 }]; }),
+        lost: spend(157, (s) => { s.debts = [{ from: me, to: other, amount: 2600, why: 'rent', space: 39 }]; }),
+        end: spend(1240, () => {}),
+      };
+      const found: string[] = [];
+      for (const [name, change] of Object.entries(decisions)) {
+        const s = structuredClone(kept);
+        change(s);
+        window.game.setState({ live: s, shown: s });
+        await new Promise((r) => setTimeout(r, 120));
+        const parts = [...document.querySelectorAll<HTMLElement>('[data-testid=stage] :is(button, input, [role=timer]):not(:disabled)')];
+        if (parts.length < 2) found.push(`${name}: not shown`);
+        for (const el of parts) {
+          const r = el.getBoundingClientRect();
+          if (!el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) found.push(`${name}: ${el.ariaLabel ?? el.textContent}`);
+        }
+      }
+      return found;
+    }, me);
+    expect(hidden, `${width} x ${height}`).toEqual([]);
+    await ctx.close();
+  }
+});
+
+test('eight players, a trade offer, the turn order and the longest card all fit, and cover nothing they shouldn\u2019t', async ({ browser }) => {
+  test.setTimeout(90_000);
+  for (const [width, height] of [SIZES.window, SIZES.phone, SIZES.small, SIZES.sideways]) {
+    const ctx = await browser.newContext({ ...device(width, height), reducedMotion: 'reduce' });
+    const page = await open(ctx);
+    await create(page);
+    for (let i = 0; i < 7; i++) await page.getByRole('button', { name: 'Add bot' }).click();
+    await page.getByRole('button', { name: 'Start match' }).click();
+    const me = await seatOf(page);
+    await playUntil([page], (s) => toRoll(s, me));
+    await expect.poll(() => page.evaluate(() => window.game.getState().busy)).toBe(false);
+    const wrong = await page.evaluate(async (me) => {
+      const found: string[] = [];
+      const box = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+      const inside = (what: string, a: DOMRect, b: DOMRect) => {
+        if (a.left < b.left - 0.5 || a.right > b.right + 0.5 || a.top < b.top - 0.5 || a.bottom > b.bottom + 0.5) found.push(`${what} sticks out`);
+      };
+      const wait = () => new Promise((r) => setTimeout(r, 600));
+      const s = structuredClone(window.game.getState().live!);
+      for (const p of s.players) p.name = 'Maximiliane Rosa';
+      const nothing = { cash: 0, spaces: [], cards: 0, pardons: 0 };
+      s.own[11] = { owner: me, houses: 0, mortgaged: false, earned: 0 };
+      s.trades = [{ id: 900, from: (me + 1) % 8, to: me, give: { ...nothing, cash: 270 }, want: { ...nothing, spaces: [11] }, at: s.now }];
+      window.game.setState({ live: s, shown: s, banner: { key: 1, k: 'order', order: s.order } });
+      await wait();
+      inside('the turn order', box('.centre [role=status] > div'), box('.centre'));
+      const offer = box('[data-testid=offer-alert]');
+      inside('the offer', offer, new DOMRect(0, 0, innerWidth, innerHeight));
+      for (const el of document.querySelectorAll('[data-testid=board], [data-testid=stage], [data-testid=player], nav button, header button:not([data-offer])')) {
+        const r = el.getBoundingClientRect();
+        if (Math.min(r.right, offer.right) > Math.max(r.left, offer.left) && Math.min(r.bottom, offer.bottom) > Math.max(r.top, offer.top)) found.push(`the offer covers ${el.getAttribute('data-testid') ?? el.textContent}`);
+      }
+      inside('the button to play', box('[data-testid=roll]'), new DOMRect(0, 0, innerWidth, document.querySelector('nav')?.getBoundingClientRect().top ?? innerHeight));
+      // Beside the board there is room for all of them. A strip above it moves along with the turn.
+      if (document.querySelector('[data-layout=three]')) {
+        const room = new DOMRect(0, 0, innerWidth, box('[data-testid=chat-toggle]').top);
+        for (const el of document.querySelectorAll('[data-testid=player]')) inside('a player', el.getBoundingClientRect(), room);
+      }
+      // The host may write cards of up to 120 characters.
+      window.game.setState({ banner: null, card: { key: 2, p: me, deck: 'fund', kept: true, text: 'Everyone at the table remembers your wonderful birthday party last weekend. Collect fifty from every player who came to it.'.slice(0, 120) } });
+      await wait();
+      inside('the card', box('.card-veil > span'), box('.centre'));
+      return found;
+    }, me);
+    expect(wrong, `${width} x ${height}`).toEqual([]);
+    await ctx.close();
+  }
 });
 
 test('the look follows the device, until a player picks one', async ({ browser }) => {
