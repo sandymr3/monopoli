@@ -25,12 +25,13 @@ export function HelpDialog() {
         <p>Roll both dice and move clockwise. Doubles give another roll, but three in a row send you to Jail. Pass GO and the Bank pays you a salary.</p>
         <p>Land on something nobody owns and you can buy it at the listed price. If you don’t, it is auctioned to everyone, you included.</p>
         <p>Land on someone else’s property and you pay rent. This happens by itself, and nobody can miss it.</p>
+        <p>Chance and Community Chest each hold a Rent Pardon card. If you draw one, keep it: the next time you owe rent, the game asks whether to use it and pay nothing, or to pay and save it for a higher rent.</p>
       </Part>
       <Part title="Sets and buildings">
         <p>Own every street of a colour and its bare rent doubles. You can then build houses on it, evenly, up to four on each street, and after that a hotel. Rents rise steeply from the third house.</p>
         <p>Railroads or stations earn more the more of them you own: 25, 50, 100, then 200. Utilities charge 4 times the dice, or 10 times if you own both.</p>
       </Part>
-      <Part title="Trading"><p>Offer cash, properties and jail cards to anyone, at almost any time. The other player can accept, reject or make a counteroffer. Most matches are won with a good trade.</p></Part>
+      <Part title="Trading"><p>Offer cash, properties, Rent Pardons and jail cards to anyone, at almost any time. The other player can accept, reject or make a counteroffer. Most matches are won with a good trade.</p></Part>
       <Part title="Running short"><p>Sell buildings for half their cost, or mortgage a property for half its price. A mortgaged property earns no rent until you pay it back with interest. If you owe more than you can raise, you are bankrupt.</p></Part>
       <Part title="Jail"><p>You leave by rolling doubles, paying the fee or using a card. After the last failed try you have to pay. You still collect rent while inside, unless the host turned that off.</p></Part>
       <Part title="Fair by design">

@@ -46,7 +46,7 @@ export async function start(host: Page, ...others: Page[]): Promise<void> {
 export type State = NonNullable<ReturnType<typeof useGame.getState>['live']>;
 export const live = (p: Page): Promise<State> => p.evaluate(() => window.game.getState().live!);
 /** It's this seat's move and rolling is all it can do. */
-export const toRoll = (s: State, p: number): boolean => s.turn.p === p && s.turn.canRoll && s.buy === null && !s.auction && !s.debts.length;
+export const toRoll = (s: State, p: number): boolean => s.turn.p === p && s.turn.canRoll && s.buy === null && !s.rent && !s.auction && !s.debts.length;
 export const seatOf = (p: Page): Promise<number> => p.evaluate(() => window.game.getState().table!.seat!);
 
 /** One press of the obvious button, if it's this page's move. */
@@ -56,7 +56,7 @@ export const press = (p: Page, buy = true, bid = true): Promise<string | null> =
     if (!st) return null;
     const b = [...st.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')];
     const pick = (re: RegExp) => b.find((x) => re.test(x.textContent ?? ''));
-    const x = pick(/^Roll|^Move/) ?? (buy ? pick(/^Buy for/) : undefined) ?? pick(/^Auction it|^Don/) ?? (bid ? pick(/^Pass/) : undefined) ?? pick(/^End turn/) ?? pick(/^Mortgage|^Sell/) ?? pick(/^Yes, go/) ?? pick(/^Declare/);
+    const x = pick(/^Roll|^Move/) ?? pick(/^Use pardon/) ?? (buy ? pick(/^Buy for/) : undefined) ?? pick(/^Auction it|^Don/) ?? (bid ? pick(/^Pass/) : undefined) ?? pick(/^End turn/) ?? pick(/^Mortgage|^Sell/) ?? pick(/^Yes, go/) ?? pick(/^Declare/);
     x?.click();
     return x?.textContent ?? null;
   }, { buy, bid });

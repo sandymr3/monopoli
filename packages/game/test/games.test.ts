@@ -2,7 +2,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
-  apply, applyTo, BOARD, CLASSIC, createMatch, deadline, DEFAULT_RULES, GROUPS, groupSpaces, hashState, housesLeft, needsDraw, OWNABLE, presetRules, prompt, REFEREE, RuleError, RULE_DEFS, seeds, simulate,
+  apply, applyTo, BOARD, CLASSIC, createMatch, deadline, deckCards, DEFAULT_RULES, GROUPS, groupSpaces, hashState, housesLeft, inPlay, needsDraw, OWNABLE, presetRules, prompt, REFEREE, RuleError, RULE_DEFS, seeds, simulate,
   type Action, type GameEvent, type GameState, type Rules,
 } from '../src/index.ts';
 import { balanced } from './helpers.ts';
@@ -19,8 +19,15 @@ function sane(s: GameState, before: number[], ev: GameEvent[]): void {
   s.players.forEach((p, i) => {
     if (p.cash !== cash[i]) throw new Error('a balance changed without a payment');
     if (p.cash < 0 || !Number.isInteger(p.cash)) throw new Error('bad balance');
-    if (p.out && (p.cash > 0 || s.own.some((o) => o?.owner === i))) throw new Error('a ghost owns something');
+    if (p.out && (p.cash > 0 || p.freeCards.length > 0 || p.pardons.length > 0 || s.own.some((o) => o?.owner === i))) throw new Error('a ghost owns something');
   });
+  for (const deck of ['chance', 'fund'] as const) {
+    const inDeck = [...s.decks[deck].fresh, ...s.decks[deck].used];
+    const held = s.players.flatMap((p) => [...p.freeCards, ...p.pardons]).filter((d) => d === deck).length;
+    const all = deckCards(s.rules, deck).filter((k) => inPlay(k, s.rules)).length;
+    if (new Set(inDeck).size !== inDeck.length || inDeck.length + held !== all) throw new Error('a card was lost or doubled');
+  }
+  if (s.rent && (s.players[s.rent.from]!.out || s.players[s.rent.to]!.out || s.players[s.rent.from]!.pardons.length === 0 || s.rent.amount <= 0)) throw new Error('nobody can answer for this rent');
   s.own.forEach((o, i) => {
     if (!o) return;
     if (!OWNABLE.includes(i) || o.houses < 0 || o.houses > 5) throw new Error('bad property');
@@ -78,6 +85,7 @@ describe('replay', () => {
         const who = a.players.find((p) => !p.out && !a.auction!.passed.includes(p.id) && a.auction!.bidder !== p.id)!;
         add(who.id, { t: 'pass' });
       } else if (q.k === 'debt') add(q.p, { t: 'bankrupt' });
+      else if (q.k === 'rent') add(q.p, { t: i % 2 ? 'pardon' : 'payRent' });
       else if (q.k === 'buy') add(q.p, a.players[q.p]!.cash >= BOARD[a.buy!]!.price ? { t: 'buy' } : { t: 'decline' });
       else add(q.p!, { t: q.k === 'roll' ? 'roll' : 'end' });
     }
@@ -95,10 +103,10 @@ describe('replay', () => {
 describe('garbage', () => {
   it('any sequence of actions, by anyone, is either refused or leaves a legal match', () => {
     const n = fc.integer({ min: -2, max: 45 });
-    const side = fc.record({ cash: fc.integer({ min: -10, max: 1600 }), spaces: fc.array(n, { maxLength: 3 }), cards: fc.integer({ min: -1, max: 1 }) });
+    const side = fc.record({ cash: fc.integer({ min: -10, max: 1600 }), spaces: fc.array(n, { maxLength: 3 }), cards: fc.integer({ min: -1, max: 1 }), pardons: fc.integer({ min: -1, max: 1 }) });
     const action: fc.Arbitrary<Action> = fc.oneof(
       { weight: 6, arbitrary: fc.constantFrom<Action>({ t: 'roll' }, { t: 'end' }, { t: 'buy' }) },
-      { weight: 3, arbitrary: fc.constantFrom<Action>({ t: 'decline' }, { t: 'pass' }, { t: 'timeout' }, { t: 'payJail' }, { t: 'useCard' }, { t: 'bankrupt' }, { t: 'resign' }, { t: 'begin' }) },
+      { weight: 3, arbitrary: fc.constantFrom<Action>({ t: 'decline' }, { t: 'pass' }, { t: 'timeout' }, { t: 'payJail' }, { t: 'useCard' }, { t: 'pardon' }, { t: 'payRent' }, { t: 'bankrupt' }, { t: 'resign' }, { t: 'begin' }) },
       { weight: 3, arbitrary: fc.record({ t: fc.constantFrom('build', 'sell', 'sellGroup', 'mortgage', 'unmortgage'), space: n }) as fc.Arbitrary<Action> },
       { weight: 2, arbitrary: fc.record({ t: fc.constant('bid' as const), amount: fc.integer({ min: -5, max: 2000 }) }) },
       { weight: 1, arbitrary: fc.record({ t: fc.constant('offer' as const), to: fc.integer({ min: -1, max: 4 }), give: side, want: side }) },
@@ -111,6 +119,15 @@ describe('garbage', () => {
         const draw = seeds(seed);
         let s = createMatch({ ...CLASSIC, ...t, startCash: 600 }, Array.from({ length: 4 }, (_, i) => ({ pid: `p${i}`, name: `P${i}`, avatar: 0, token: 0, bot: false })));
         s = apply(s, REFEREE, { t: 'begin' }, 0, draw()).state;
+        // The cards that are kept start in someone's hand, so they come into play.
+        for (const [p, deck] of (['chance', 'fund'] as const).entries()) {
+          s.decks[deck].fresh = s.decks[deck].fresh.filter((i) => {
+            const { k } = deckCards(s.rules, deck)[i]!.fx;
+            if (k === 'pardon') s.players[p]!.pardons.push(deck);
+            if (k === 'free') s.players[p]!.freeCards.push(deck);
+            return k !== 'pardon' && k !== 'free';
+          });
+        }
         for (const x of steps) {
           const p = x.a.t === 'timeout' || x.a.t === 'begin' ? REFEREE : x.onTurn ? (prompt(s).p ?? x.who) : x.who;
           try {

@@ -21,6 +21,7 @@ export function cost(e: GameEvent): number {
     case 'set': return 1100;
     case 'jail': return 1000;
     case 'free': return 400;
+    case 'pardon': return 1600;
     case 'out': return 1900;
     case 'event': return 1800;
     case 'build': return 260;

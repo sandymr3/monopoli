@@ -47,6 +47,7 @@ export interface Rules {
   trading: boolean;
   rent: boolean;
   setDoubles: boolean;
+  pardonCards: boolean;
   mortgages: boolean;
   mortgageInterest: number;
   mortgageTransferFee: boolean;
@@ -140,9 +141,10 @@ export const RULE_DEFS: readonly RuleDef[] = [
   { key: 'auctionStart', cat: 'property', type: 'number', min: 0, max: 500, step: 5, unit: 'money', label: 'Opening bid', help: 'The lowest first bid in an auction.', needs: ['auctions', true] },
   { key: 'auctionStep', cat: 'property', type: 'number', min: 1, max: 100, step: 1, unit: 'money', label: 'Smallest raise', help: 'Each bid must beat the last by at least this much.', needs: ['auctions', true] },
   { key: 'auctionSeconds', cat: 'property', type: 'number', min: 5, max: 60, step: 1, unit: 'seconds', label: 'Auction clock', help: 'An auction ends when nobody has bid for this long.', needs: ['auctions', true] },
-  { key: 'trading', cat: 'property', type: 'toggle', label: 'Trading', help: 'Players can swap properties, cash and jail cards.' },
+  { key: 'trading', cat: 'property', type: 'toggle', label: 'Trading', help: 'Players can swap properties, cash and the cards they keep.' },
   { key: 'rent', cat: 'property', type: 'toggle', label: 'Rent', help: 'Owners collect rent. Turning this off makes a gentle property race.' },
   { key: 'setDoubles', cat: 'property', type: 'toggle', label: 'Double rent for a full set', help: 'Streets without houses charge twice the rent when one player owns the whole colour.', needs: ['rent', true] },
+  { key: 'pardonCards', cat: 'property', type: 'toggle', label: 'Rent Pardon cards', help: 'Each deck has one. Whoever draws it keeps it, and can use it to pay no rent once. Off: those two cards are taken out of the decks.', needs: ['rent', true] },
   { key: 'mortgages', cat: 'property', type: 'toggle', label: 'Mortgages', help: 'Properties can be mortgaged to the Bank for half their price. No rent is collected on them.' },
   { key: 'mortgageInterest', cat: 'property', type: 'number', min: 0, max: 50, step: 5, unit: 'percent', label: 'Mortgage interest', help: 'Added to the mortgage value when it is paid off.', needs: ['mortgages', true] },
   { key: 'mortgageTransferFee', cat: 'property', type: 'toggle', label: 'Interest on receiving a mortgaged property', help: 'Whoever receives a mortgaged property in a trade or bankruptcy pays the interest at once.', needs: ['mortgages', true] },
@@ -183,7 +185,7 @@ export const CLASSIC: Rules = {
   board: 'us',
   startCash: 1500, fairStart: false, goSalary: 200, goDouble: false, incomeTax: 200, luxuryTax: 100, parkingReward: false, parkingBase: 0, parkingPot: true, dealCount: 0, dealBalanced: true, currency: '$',
   randomOrder: true, doublesExtra: true, doublesLimit: 3, turnSeconds: 90, timeoutSkips: false, autoRoll: false, turnNotices: true, maxTurns: 0, dropGrace: 60, dropRule: 'bot',
-  buying: true, buyAfterLaps: 0, auctions: true, auctionStart: 10, auctionStep: 5, auctionSeconds: 12, trading: true, rent: true, setDoubles: true, mortgages: true, mortgageInterest: 10, mortgageTransferFee: true,
+  buying: true, buyAfterLaps: 0, auctions: true, auctionStart: 10, auctionStep: 5, auctionSeconds: 12, trading: true, rent: true, setDoubles: true, pardonCards: false, mortgages: true, mortgageInterest: 10, mortgageTransferFee: true,
   building: true, evenBuilding: true, buildCostPct: 100, houses: 32, hotels: 12,
   jailFee: 50, jailTries: 3, jailCards: true, jailPayAnytime: true, jailRent: true,
   win: 'last', winNetWorth: 6000, winSets: 3, maxMinutes: 0, estate: 'creditor',
@@ -193,10 +195,10 @@ export const CLASSIC: Rules = {
 
 export type PresetId = 'fair' | 'classic' | 'short' | 'long';
 export const PRESETS: Record<PresetId, { name: string; blurb: string; rules: Partial<Rules> }> = {
-  fair: { name: 'Fair Start', blurb: 'Classic rules, evened-out odds. Recommended.', rules: { fairStart: true, reshuffle: true } },
+  fair: { name: 'Fair Start', blurb: 'Classic rules, evened-out odds and Rent Pardon cards. Recommended.', rules: { fairStart: true, reshuffle: true, pardonCards: true } },
   classic: { name: 'Classic', blurb: 'The traditional rules, unchanged.', rules: {} },
-  short: { name: 'Short', blurb: 'Two properties each and a 45-minute limit.', rules: { fairStart: true, reshuffle: true, dealCount: 2, turnSeconds: 30, auctionSeconds: 8, maxMinutes: 45 } },
-  long: { name: 'Long', blurb: 'More cash, more time, no clock on decisions.', rules: { fairStart: true, reshuffle: true, startCash: 2500, turnSeconds: 0, auctionSeconds: 20 } },
+  short: { name: 'Short', blurb: 'Two properties each and a 45-minute limit.', rules: { fairStart: true, reshuffle: true, pardonCards: true, dealCount: 2, turnSeconds: 30, auctionSeconds: 8, maxMinutes: 45 } },
+  long: { name: 'Long', blurb: 'More cash, more time, no clock on decisions.', rules: { fairStart: true, reshuffle: true, pardonCards: true, startCash: 2500, turnSeconds: 0, auctionSeconds: 20 } },
 };
 
 export const presetRules = (id: PresetId): Rules => ({ ...structuredClone(CLASSIC), ...PRESETS[id].rules });
@@ -239,11 +241,13 @@ export function cleanRules(v: unknown): Rules {
   return out as unknown as Rules;
 }
 
-/** The cards in play. With jail cards off, theirs are left out. */
+/** The cards of a deck: the host's own, or the game's. */
 export function deckCards(r: Rules, deck: 'chance' | 'fund'): readonly Card[] {
   const own = deck === 'chance' ? r.chanceDeck : r.fundDeck;
   return r.customCards && own.length > 0 ? own : deck === 'chance' ? CHANCE : FUND;
 }
+/** Whether a card is played with. Those of a rule that is off are left out of the deck. */
+export const inPlay = ({ fx }: Card, r: Rules): boolean => (fx.k === 'free' ? r.jailCards : fx.k === 'pardon' ? r.pardonCards && r.rent : true);
 
 export const spaceName = (r: Pick<Rules, 'board' | 'names'>, i: number): string => r.names[i] ?? BOARD[i]!.names[r.board];
 

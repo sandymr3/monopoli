@@ -46,7 +46,7 @@ export async function openTable(plan: Plan, me: Me, onBlocked: () => void): Prom
     code, build: BUILD, ...t, ...me, pace: FAST ? () => 0 : pace, ...(FAST && { botDelay: 30 }),
     ...(plan.kind === 'create' || plan.kind === 'solo' ? { create: { rules: plan.rules ?? DEFAULT_RULES } } : {}),
     ...(kept && { saved: kept.saved, joinMs: solo ? 0 : 7000 }),
-    ...(plan.kind === 'join' && !kept && (mine ? { orCreate: { rules: mine.rules }, joinMs: LOCAL_NET ? 1500 : 9000 } : { joinMs: 30_000 })),
+    ...(plan.kind === 'join' && !kept && (mine ? { orCreate: { rules: newer(mine.rules) }, joinMs: LOCAL_NET ? 1500 : 9000 } : { joinMs: 30_000 })),
   });
   if (plan.kind === 'solo') {
     for (let i = 0; i < plan.bots; i++) table.addBot();
@@ -54,6 +54,9 @@ export async function openTable(plan: Plan, me: Me, onBlocked: () => void): Prom
   }
   return { table, solo };
 }
+
+/** Rules an older version kept. Rent Pardon cards came later, and belong to every preset that has a fair start. */
+const newer = (old: Partial<Rules>): Rules => cleanRules({ pardonCards: old.fairStart, ...old });
 
 /** Remembers, for this tab, the room it made: a reloaded empty lobby can then be made again. */
 export const rememberMade = (code: string, rules: Rules): void => void save('made', { code, rules }, true);
@@ -75,7 +78,7 @@ function readKept(key: string): Kept | null {
   const k = load<Kept>(key);
   if (!k?.saved?.sync?.state?.players) return null;
   const { room, sync } = k.saved;
-  return { ...k, saved: { ...k.saved, room: { ...room, rules: cleanRules(room.rules) }, sync: { ...sync, state: upgradeMatch(sync.state) } } };
+  return { ...k, saved: { ...k.saved, room: { ...room, rules: newer(room.rules) }, sync: { ...sync, state: upgradeMatch(sync.state) } } };
 }
 const keptMatch = (code: string, pid: string): Kept | null => readKept(keyOf(code, pid));
 export function keptMatches(): Kept[] {

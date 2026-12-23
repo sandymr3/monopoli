@@ -9,7 +9,7 @@ import { describe, FEED_KINDS, sideText, type FeedKind } from '../lib/describe.t
 import { useGame } from '../store/game.ts';
 import { act } from '../store/session.ts';
 import { openDialog, useUi } from '../store/ui.ts';
-import { Buildings, Cash, setName, SETS, Swatch } from './bits.tsx';
+import { Buildings, Cash, HeldCards, setName, SETS, Swatch } from './bits.tsx';
 import { rentNow } from './Deed.tsx';
 import { Tabs } from './Dialog.tsx';
 
@@ -39,7 +39,7 @@ export function MyPosition({ s, seat }: { s: GameState; seat: number }) {
         <div className="text-right"><p className="text-[13px] text-faint">Net worth</p><p className="num mt-0.5 text-lg font-medium">{money(worth(s, seat).total, s.rules)}</p><p className="text-[12.5px] text-faint">{me.out ? 'Out of the match' : `${place}${['th', 'st', 'nd', 'rd'][place < 4 ? place : 0]} of ${s.players.length}`}</p></div>
       </div>
       <div className="mt-3"><WorthBar s={s} p={seat} /></div>
-      {me.freeCards.length > 0 && <p className="mt-2 text-[12.5px] text-note">You hold {count(me.freeCards.length, 'Get Out of Jail Free card')}.</p>}
+      <HeldCards s={s} p={seat} className="mt-3" />
       {!me.out && !s.over && (
         <div className="mt-3 flex gap-2">
           <button type="button" className="btn btn-line btn-sm min-h-9 flex-1" onClick={() => openDialog({ k: 'portfolio', p: seat })}><Bank />Portfolio</button>

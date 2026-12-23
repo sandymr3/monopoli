@@ -2,7 +2,7 @@
 import { Info, Pencil, Plus, RotateCcw, Trash2, Undo2 } from 'lucide-react';
 import { useEffect, useId, useState } from 'react';
 import {
-  BOARD, BOARD_IDS, BOARDS, cardText, CATEGORY_NAMES, CHANCE, CLASSIC, cleanCard, DECK_NAMES, DEFAULT_RULES, FUND, NAME_LENGTH, OWNABLE, PRESETS, presetOf, presetRules, RULE_DEFS, spaceName,
+  BOARD, BOARD_IDS, BOARDS, cardText, CATEGORY_NAMES, CHANCE, CLASSIC, cleanCard, DECK_NAMES, DEFAULT_RULES, FUND, inPlay, NAME_LENGTH, OWNABLE, PRESETS, presetOf, presetRules, RULE_DEFS, spaceName,
   type BoardId, type Card, type CardEffect, type Category, type Deck, type PresetId, type RuleDef, type Rules,
 } from '@meridian/game';
 import { Emblem } from '../art/Emblem.tsx';
@@ -187,10 +187,10 @@ function NamesDialog({ rules, edit, change, onClose }: { rules: Rules; edit: boo
 // --- Writing cards ------------------------------------------------------------------------------
 
 const FX: Record<CardEffect['k'], string> = {
-  cash: 'Collect from or pay the Bank', each: 'Collect from or pay each player', goto: 'Move to a space', back: 'Go back', station: 'Go to the next station, double rent', utility: 'Go to the next utility, 10\u00d7 dice', jail: 'Go to Jail', free: 'Get Out of Jail Free', repairs: 'Pay for repairs',
+  cash: 'Collect from or pay the Bank', each: 'Collect from or pay each player', goto: 'Move to a space', back: 'Go back', station: 'Go to the next station, double rent', utility: 'Go to the next utility, 10\u00d7 dice', jail: 'Go to Jail', free: 'Get Out of Jail Free', pardon: 'Rent Pardon', repairs: 'Pay for repairs',
 };
 const FRESH: Record<CardEffect['k'], CardEffect> = {
-  cash: { k: 'cash', n: 50 }, each: { k: 'each', n: 10 }, goto: { k: 'goto', to: 0 }, back: { k: 'back', n: 3 }, station: { k: 'station' }, utility: { k: 'utility' }, jail: { k: 'jail' }, free: { k: 'free' }, repairs: { k: 'repairs', house: 25, hotel: 100 },
+  cash: { k: 'cash', n: 50 }, each: { k: 'each', n: 10 }, goto: { k: 'goto', to: 0 }, back: { k: 'back', n: 3 }, station: { k: 'station' }, utility: { k: 'utility' }, jail: { k: 'jail' }, free: { k: 'free' }, pardon: { k: 'pardon' }, repairs: { k: 'repairs', house: 25, hotel: 100 },
 };
 function CardsButton({ rules, edit, change }: { rules: Rules; edit: boolean; change: Change }) {
   const [open, setOpen] = useState(false);
@@ -219,7 +219,7 @@ function CardsDialog({ rules, edit, change, onClose }: { rules: Rules; edit: boo
           <button type="button" className="btn btn-main" disabled={cards.length === 0} onClick={() => { change({ customCards: true, chanceDeck: decks.chance.map(cleanCard), fundDeck: decks.fund.map(cleanCard) }); onClose(); }}>Play with these cards</button>
         </>
       )}>
-      <Tabs label="Deck" at={deck} onPick={setDeck} tabs={(['chance', 'fund'] as const).map((id) => ({ id, name: `${DECK_NAMES[id]} (${decks[id].length})` }))} />
+      <Tabs label="Deck" at={deck} onPick={setDeck} tabs={(['chance', 'fund'] as const).map((id) => ({ id, name: `${DECK_NAMES[id]} (${decks[id].filter((c) => inPlay(c, rules)).length})` }))} />
       <ol className="mt-3 space-y-2">
         {cards.map((c, i) => (
           <li key={i} className="rounded-xl border border-line p-3">
@@ -239,6 +239,7 @@ function CardsDialog({ rules, edit, change, onClose }: { rules: Rules; edit: boo
             ) : (
               <p>{cardText(c, rules)}</p>
             )}
+            {!inPlay(c, rules) && <p className="mt-1.5 text-[13px] text-note">Left out of the deck, because {c.fx.k === 'free' ? 'Get Out of Jail Free' : 'Rent Pardon'} cards are switched off.</p>}
           </li>
         ))}
       </ol>

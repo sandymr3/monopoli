@@ -1,5 +1,5 @@
 /** Small shared pieces. */
-import { Check, Copy } from 'lucide-react';
+import { Check, Copy, KeyRound, Ticket } from 'lucide-react';
 import { useState } from 'react';
 import { BOARDS, groupSpaces, GROUPS, GROUP_NAMES, STATIONS, UTILITIES, type GameState, type Group, type Rules } from '@meridian/game';
 import { inkOf, inkOfToken } from '../art/colors.ts';
@@ -61,6 +61,21 @@ export function Swatch({ i, className = 'h-4 w-2.5' }: { i: number; className?: 
 }
 export function PlayerDot({ s, p, size = 8 }: { s: GameState; p: number; size?: number }) {
   return <span className="inline-block flex-none rounded-full" style={{ width: size, height: size, background: inkOfToken(s.players[p]!.token) }} aria-hidden />;
+}
+/** The two cards that are kept: their side of a trade, their name, and how many of them someone has. */
+export const KEPT = [
+  { key: 'pardons', name: 'Rent Pardon', Icon: Ticket, of: (s: GameState, p: number) => s.players[p]!.pardons.length },
+  { key: 'cards', name: 'Get Out of Jail Free', Icon: KeyRound, of: (s: GameState, p: number) => s.players[p]!.freeCards.length },
+] as const;
+/** The cards in someone's hand. Nothing when they have none. */
+export function HeldCards({ s, p, className = '' }: { s: GameState; p: number; className?: string }) {
+  const held = KEPT.filter((k) => k.of(s, p) > 0);
+  if (held.length === 0) return null;
+  return (
+    <ul className={cx('flex flex-wrap gap-1.5', className)} aria-label="Cards kept">
+      {held.map(({ key, name, Icon, of }) => <li key={key} className="chip"><Icon className="text-note" />{name}{of(s, p) > 1 && <span className="num">{'\u00d7'} {of(s, p)}</span>}</li>)}
+    </ul>
+  );
 }
 /** 0-4 houses, or a hotel, as small shapes. */
 export function Buildings({ n, className = '' }: { n: number; className?: string }) {

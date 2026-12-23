@@ -25,7 +25,7 @@ group('wording', () => {
   it('uses the names the host gave', () => {
     const s = match();
     s.rules = { ...s.rules, names: { ...s.rules.names, 1: 'Our Street' } };
-    expect(sideText(s, { cash: 100, spaces: [1], cards: 0 })).toContain('Our Street');
+    expect(sideText(s, { cash: 100, spaces: [1], cards: 0, pardons: 0 })).toContain('Our Street');
   });
 });
 

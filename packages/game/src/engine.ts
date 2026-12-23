@@ -5,14 +5,14 @@
  */
 import { BOARD, isOwnable } from './board.ts';
 import { check, RuleError, type Ctx } from './ctx.ts';
-import { autoRaise, cardIndex, leaveMatch, mortgage, pay, sellGroup, settle } from './money.ts';
+import { autoRaise, leaveMatch, mortgage, pay, sellGroup, settle } from './money.ts';
 import { bid, build, buy, closeAuction, closeIfDone, decline, pass } from './property.ts';
 import { groupBuilt, ownerOf, sellValue, unmortgageCost, whyNotMortgage, whyNotSell, whyNotUnmortgage } from './query.ts';
 import { Draws } from './random.ts';
-import { deckCards, type Rules } from './rules.ts';
-import { deadline, prompt, REFEREE, type Action, type GameEvent, type GameState, type Player } from './state.ts';
+import { deckCards, inPlay, type Rules } from './rules.ts';
+import { deadline, prompt, REFEREE, type Action, type GameEvent, type GameState, type Player, type Side } from './state.ts';
 import { accept, cancel, offer, pruneTrades, reject } from './trade.ts';
-import { begin, nextTurn, payJail, roll, useCard } from './turn.ts';
+import { begin, nextTurn, payJail, payRent, roll, useCard, usePardon } from './turn.ts';
 
 export { RuleError } from './ctx.ts';
 
@@ -25,13 +25,13 @@ export interface Entrant {
 }
 
 export function createMatch(rules: Rules, entrants: readonly Entrant[]): GameState {
-  const deck = (d: 'chance' | 'fund') => ({ fresh: deckCards(rules, d).flatMap((k, i) => (k.fx.k === 'free' && !rules.jailCards ? [] : [i])), used: [] });
+  const deck = (d: 'chance' | 'fund') => ({ fresh: deckCards(rules, d).flatMap((k, i) => (inPlay(k, rules) ? [i] : [])), used: [] });
   return {
     v: 1,
     rules: structuredClone(rules),
     players: entrants.map((e, id): Player => ({
       id, pid: e.pid, name: e.name, avatar: e.avatar, token: e.token, bot: e.bot,
-      cash: rules.startCash, pos: 0, laps: 0, jailed: false, tries: 0, freeCards: [], out: null, awaySince: null, taxed: 0,
+      cash: rules.startCash, pos: 0, laps: 0, jailed: false, tries: 0, freeCards: [], pardons: [], out: null, awaySince: null, taxed: 0,
       stats: { turns: 0, rentIn: 0, rentOut: 0, spent: 0, bought: 0, auctionsWon: 0, built: 0, jailed: 0, doubles: 0, trades: 0, bestRent: 0 },
     })),
     order: entrants.map((_, i) => i),
@@ -40,6 +40,7 @@ export function createMatch(rules: Rules, entrants: readonly Entrant[]): GameSta
     decks: { chance: deck('chance'), fund: deck('fund') },
     turn: { p: 0, n: 0, canRoll: false, doubles: 0, dice: null, forced: null },
     round: 1,
+    rent: null,
     buy: null,
     auction: null,
     queue: [],
@@ -58,7 +59,16 @@ export function createMatch(rules: Rules, entrants: readonly Entrant[]): GameSta
 }
 
 /** A match kept by an older version, with what has been added to the game since. */
-export const upgradeMatch = (s: GameState): GameState => ({ ...s, rules: { ...s.rules, board: s.rules.board ?? 'us' } });
+export function upgradeMatch(s: GameState): GameState {
+  const side = (x: Side): Side => ({ ...x, pardons: x.pardons ?? 0 });
+  return {
+    ...s,
+    rules: { ...s.rules, board: s.rules.board ?? 'us', pardonCards: s.rules.pardonCards ?? false },
+    players: s.players.map((p) => ({ ...p, pardons: p.pardons ?? [] })),
+    rent: s.rent ?? null,
+    trades: s.trades.map((t) => ({ ...t, give: side(t.give), want: side(t.want) })),
+  };
+}
 
 /** Whether this action rolls dice or draws a card, so needs a verified draw first. */
 export function needsDraw(s: GameState, a: Action): boolean {
@@ -149,7 +159,13 @@ function player(c: Ctx, p: number, a: Action): void {
       return payJail(c, p);
     case 'useCard':
       need('roll');
-      return useCard(c, p, cardIndex);
+      return useCard(c, p);
+    case 'payRent':
+      need('rent');
+      return payRent(c);
+    case 'pardon':
+      need('rent');
+      return usePardon(c);
     case 'build':
       space(a.space);
       return build(c, p, a.space);
@@ -230,6 +246,9 @@ function timeout(c: Ctx): void {
     case 'roll':
       if (skipsOnTimeout(s)) return nextTurn(c);
       return roll(c);
+    case 'rent':
+      // The card is worth more later, so it is only used when they couldn't pay.
+      return s.players[q.p]!.cash >= s.rent!.amount ? payRent(c) : usePardon(c);
     case 'buy':
       return decline(c);
     case 'debt': {

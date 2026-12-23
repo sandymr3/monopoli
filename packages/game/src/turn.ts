@@ -2,7 +2,7 @@
 import { BOARD, GO, isOwnable, JAIL, OWNABLE, STATIONS, UTILITIES, INCOME_TAX } from './board.ts';
 import type { Deck } from './cards.ts';
 import { check, RuleError, type Ctx } from './ctx.ts';
-import { charge, deckOf, finish, pay, worths } from './money.ts';
+import { charge, deckOf, finish, giveBack, pay, worths } from './money.ts';
 import { give, startAuction } from './property.ts';
 import { eventOn, fullSets, mayAcquire, owned, rentFor, worth } from './query.ts';
 import { cardText, SEAT_BONUS } from './rules.ts';
@@ -219,7 +219,10 @@ export function land(c: Ctx, p: number, dice: number, card?: 'station' | 'utilit
       c.ev.push({ t: 'roll', p, dice: d, doubles: 0, why: 'utility' });
       total = d[0] + d[1];
     }
-    return charge(c, { from: p, to: own.owner, amount: rentFor(s, i, { dice: total, card }), why: 'rent', space: i });
+    s.rent = { from: p, to: own.owner, amount: rentFor(s, i, { dice: total, card }), space: i };
+    // Only a visitor with a Rent Pardon has something to decide.
+    if (s.rent.amount === 0 || s.players[p]!.pardons.length === 0) payRent(c);
+    return;
   }
   if (s.rules.buying && mayAcquire(s, p)) s.buy = i;
   else if (s.rules.auctions) startAuction(c, i, p);
@@ -234,7 +237,7 @@ function draw(c: Ctx, p: number, deck: Deck, dice: number): void {
   else n = d.used.shift();
   if (n === undefined) return; // every card is in someone's hand
   const k = deckOf(c, deck)[n]!;
-  const kept = k.fx.k === 'free';
+  const kept = k.fx.k === 'free' || k.fx.k === 'pardon';
   if (!kept) d.used.push(n);
   c.ev.push({ t: 'card', p, deck, text: cardText(k, s.rules), kept });
   const me = s.players[p]!;
@@ -266,6 +269,9 @@ function draw(c: Ctx, p: number, deck: Deck, dice: number): void {
       return toJail(c, p, 'card');
     case 'free':
       me.freeCards.push(deck);
+      return;
+    case 'pardon':
+      me.pardons.push(deck);
       return;
     case 'repairs': {
       let n = 0;
@@ -307,12 +313,26 @@ export function payJail(c: Ctx, p: number): void {
   pay(c, p, null, s.rules.jailFee, 'jail');
 }
 
-export function useCard(c: Ctx, p: number, cardIndex: (c: Ctx, d: Deck) => number): void {
+export function useCard(c: Ctx, p: number): void {
   const me = c.s.players[p]!;
   check(!me.jailed ? 'You aren\u2019t in Jail.' : me.freeCards.length === 0 ? 'You don\u2019t have a jail card.' : null);
-  const deck = me.freeCards.shift()!;
-  c.s.decks[deck].used.push(cardIndex(c, deck));
+  giveBack(c, me.freeCards.shift()!, 'free');
   me.jailed = false;
   me.tries = 0;
   c.ev.push({ t: 'free', p, how: 'card' });
+}
+
+export function payRent(c: Ctx): void {
+  const due = c.s.rent!;
+  c.s.rent = null;
+  charge(c, { ...due, why: 'rent' });
+}
+
+export function usePardon(c: Ctx): void {
+  const { from: p, to, space, amount } = c.s.rent!;
+  const me = c.s.players[p]!;
+  check(me.pardons.length === 0 ? 'You don\u2019t have a Rent Pardon card.' : null);
+  c.s.rent = null;
+  giveBack(c, me.pardons.shift()!, 'pardon');
+  c.ev.push({ t: 'pardon', p, to, space, amount });
 }

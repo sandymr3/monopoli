@@ -1,8 +1,8 @@
 /** What the match is waiting for, and the buttons that answer it. */
-import { ArrowRight, Dices, FastForward, Gavel, Handshake, KeyRound, Landmark as Bank, Lock, ShoppingBag, Trophy } from 'lucide-react';
+import { ArrowRight, Dices, FastForward, Gavel, Handshake, KeyRound, Landmark as Bank, Lock, ShoppingBag, Ticket, Trophy } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import {
-  BOARD, minBid, mayAcquire, owned, priceOf, prompt, raisable, sellValue, spaceName, whyNotBid, whyNotMortgage, whyNotSell, type GameState,
+  BOARD, minBid, mayAcquire, owned, priceOf, prompt, raisable, sellValue, spaceName, whyNotBid, whyNotMortgage, whyNotSell, worstRent, type GameState,
 } from '@meridian/game';
 import { Avatar } from '../art/Avatar.tsx';
 import { count, cx, money } from '../lib/format.ts';
@@ -50,7 +50,7 @@ export function Stage() {
   const me = live.players[q.p]!;
   const ring = clock && <Ring {...clock} />;
   if (q.p !== seat) {
-    const doing = { roll: me.jailed ? 'is deciding how to leave Jail' : 'is about to roll', buy: `is deciding on ${live.buy !== null ? spaceName(live.rules, live.buy) : ''}`, end: 'is finishing the turn', debt: `must raise ${money(live.debts[0]?.amount ?? 0, live.rules)}` }[q.k];
+    const doing = { roll: me.jailed ? 'is deciding how to leave Jail' : 'is about to roll', rent: 'is deciding whether to use a Rent Pardon', buy: `is deciding on ${live.buy !== null ? spaceName(live.rules, live.buy) : ''}`, end: 'is finishing the turn', debt: `must raise ${money(live.debts[0]?.amount ?? 0, live.rules)}` }[q.k];
     return (
       <Frame>
         <div className="flex items-center gap-3">
@@ -64,6 +64,29 @@ export function Stage() {
   const m = (n: number) => money(n, live.rules);
 
   if (q.k === 'debt') return <DebtStage s={live} seat={q.p} ring={ring} />;
+  if (q.k === 'rent') {
+    const { to, amount, space } = live.rent!;
+    const worst = worstRent(live, q.p);
+    return (
+      <Frame gold>
+        <div className="flex items-start gap-3">
+          <Ticket className="size-6 flex-none text-note" />
+          <div className="min-w-0 flex-1">
+            <h2 className="num text-lg leading-tight">You owe {live.players[to]!.name} {m(amount)} rent for {spaceName(live.rules, space)}</h2>
+            <p className="num mt-1 text-[14px] leading-snug text-soft">
+              Use your Rent Pardon and pay nothing, or pay and keep the card.{' '}
+              {me.cash < amount ? `You have ${m(me.cash)}, so to pay you must sell or mortgage something.` : amount >= worst ? 'No rent on the board is higher right now.' : `The highest rent on the board is now ${m(worst)}.`}
+            </p>
+          </div>
+          {ring}
+        </div>
+        <div className="mt-3 grid auto-cols-fr grid-flow-col gap-2">
+          <button type="button" className="btn btn-main" disabled={sent} onClick={once(() => act({ t: 'pardon' }))}><Ticket />Use pardon card</button>
+          <button type="button" className="btn btn-line" disabled={sent} onClick={once(() => act({ t: 'payRent' }))}>Pay {m(amount)}</button>
+        </div>
+      </Frame>
+    );
+  }
   if (q.k === 'buy') {
     const i = live.buy!;
     const price = priceOf(live, i);

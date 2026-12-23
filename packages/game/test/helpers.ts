@@ -1,4 +1,4 @@
-import { apply, CLASSIC, createMatch, REFEREE, needsDraw, seeds, type Action, type GameEvent, type GameState, type Rules } from '../src/index.ts';
+import { apply, CLASSIC, createMatch, REFEREE, needsDraw, seeds, type Action, type GameEvent, type GameState, type Rules, type Side } from '../src/index.ts';
 
 const draw = seeds(99);
 
@@ -34,6 +34,8 @@ export function put(s: GameState, p: number, patch: Partial<GameState['players']
   Object.assign(t.players[p]!, patch);
   return t;
 }
+/** One side of a trade. */
+export const side = (cash = 0, spaces: number[] = [], cards = 0, pardons = 0): Side => ({ cash, spaces, cards, pardons });
 export const pays = (ev: GameEvent[], why: string) => ev.flatMap((e) => (e.t === 'pay' && e.why === why ? [e] : []));
 export const has = (ev: GameEvent[], t: GameEvent['t']) => ev.some((e) => e.t === t);
 /** The books: everything players and the jackpot hold came from the Bank. */

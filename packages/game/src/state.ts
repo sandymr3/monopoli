@@ -34,7 +34,10 @@ export interface Player {
   laps: number;
   jailed: boolean;
   tries: number;
+  /** The Get Out of Jail Free cards in their hand, by the deck each goes back to. */
   freeCards: Deck[];
+  /** The same for Rent Pardon cards. */
+  pardons: Deck[];
   /** Out of the match: who took them out (null: the Bank or their own choice), and their final place. */
   out: { by: number | null; why: 'bankrupt' | 'forfeit'; place: number } | null;
   /** Match time at which they lost their connection; null while here. */
@@ -71,11 +74,21 @@ export interface Debt {
   thenMove?: number;
 }
 
+/** Rent that is due from a visitor who could use a Rent Pardon: they choose first. */
+export interface RentDue {
+  from: number;
+  to: number;
+  amount: number;
+  space: number;
+}
+
 export interface Side {
   cash: number;
   spaces: number[];
   /** Get Out of Jail Free cards. */
   cards: number;
+  /** Rent Pardon cards. */
+  pardons: number;
 }
 
 export interface Trade {
@@ -104,6 +117,7 @@ export interface GameState {
   decks: Record<Deck, { fresh: number[]; used: number[] }>;
   turn: { p: number; n: number; canRoll: boolean; doubles: number; dice: [number, number] | null; forced: number | null };
   round: number;
+  rent: RentDue | null;
   buy: number | null;
   auction: Auction | null;
   /** Properties waiting to be auctioned after a bankruptcy. */
@@ -149,6 +163,7 @@ export type GameEvent =
   | { t: 'jail'; p: number; why: 'space' | 'card' | 'doubles' }
   | { t: 'free'; p: number; how: 'fee' | 'card' | 'doubles' }
   | { t: 'stay'; p: number; left: number }
+  | { t: 'pardon'; p: number; to: number; space: number; amount: number }
   | { t: 'trade'; what: 'offer' | 'counter' | 'done' | 'reject' | 'cancel'; trade: Trade }
   | { t: 'debt'; p: number; to: number | null; amount: number; why: PayReason }
   | { t: 'out'; p: number; by: number | null; why: 'bankrupt' | 'forfeit' }
@@ -167,6 +182,8 @@ export type Action =
   | { t: 'end' }
   | { t: 'payJail' }
   | { t: 'useCard' }
+  | { t: 'payRent' }
+  | { t: 'pardon' }
   | { t: 'build'; space: number }
   | { t: 'sell'; space: number }
   | { t: 'sellGroup'; space: number }
@@ -186,7 +203,7 @@ export type Action =
 /** The seat number that referee actions carry. */
 export const REFEREE = -1;
 
-export type Prompt = { k: 'begin' | 'over'; p: null } | { k: 'auction'; p: null } | { k: 'roll' | 'buy' | 'end' | 'debt'; p: number };
+export type Prompt = { k: 'begin' | 'over'; p: null } | { k: 'auction'; p: null } | { k: 'roll' | 'rent' | 'buy' | 'end' | 'debt'; p: number };
 
 /** What the match is waiting for, and from whom. */
 export function prompt(s: GameState): Prompt {
@@ -194,6 +211,7 @@ export function prompt(s: GameState): Prompt {
   if (!s.begun) return { k: 'begin', p: null };
   if (s.debts[0]) return { k: 'debt', p: s.debts[0].from };
   if (s.auction) return { k: 'auction', p: null };
+  if (s.rent) return { k: 'rent', p: s.rent.from };
   if (s.buy !== null) return { k: 'buy', p: s.turn.p };
   return { k: s.turn.canRoll ? 'roll' : 'end', p: s.turn.p };
 }

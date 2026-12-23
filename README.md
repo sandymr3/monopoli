@@ -27,11 +27,15 @@ whichever of the first two your device asks for. Street colours come in a colour
 
 | Preset | What it is |
 |---|---|
-| **Fair Start** (default) | Classic rules, plus a small cash bonus for later seats, who otherwise win less ([how it was measured](docs/adr/0003-fairness.md)) |
+| **Fair Start** (default) | Classic rules, plus a small cash bonus for later seats, who otherwise win less ([how it was measured](docs/adr/0003-fairness.md)), and Rent Pardon cards |
 | Classic | The traditional rules, unchanged |
 | Short | Two properties each and a time limit |
 | Long | More cash, and no clock on decisions |
 | Custom | Anything you like, including your own cards and property names |
+
+**Rent Pardon:** Chance and Community Chest hold one of these cards each. Whoever draws it keeps it, and
+can trade it. The next time they owe rent, the game asks whether to use it and pay nothing, or to pay and
+save it for a higher rent. The host can take both cards out.
 
 Rules lock when the match starts. Everyone can read them, and what differs from Classic.
 

@@ -10,7 +10,11 @@ export type CardEffect =
   | { k: 'back'; n: number }
   | { k: 'jail' }
   | { k: 'free' } // Get Out of Jail Free: kept
+  | { k: 'pardon' } // Rent Pardon: kept, and one rent needn't be paid
   | { k: 'repairs'; house: number; hotel: number };
+
+/** What a player holds on to until they use it, trade it or leave. */
+export type KeptCard = 'free' | 'pardon';
 
 export interface Card {
   /**
@@ -42,6 +46,7 @@ export const CHANCE: readonly Card[] = [
   { text: 'Someone returns a favour: Get Out of Jail Free. Keep it or trade it.', fx: { k: 'free' } },
   { text: 'Storm season. Repairs cost {house} per house and {hotel} per hotel.', fx: { k: 'repairs', house: 25, hotel: 100 } },
   { text: 'You are voted chair of the board. Pay every player {n}.', fx: { k: 'each', n: -50 } },
+  { text: 'An owner owes you a favour: Rent Pardon. Keep it to pay no rent once, or trade it.', fx: { k: 'pardon' } },
 ];
 
 export const FUND: readonly Card[] = [
@@ -61,6 +66,7 @@ export const FUND: readonly Card[] = [
   { text: 'A pile of unpaid parking tickets. Go directly to Jail.', fx: { k: 'jail' } },
   { text: 'You know a good lawyer: Get Out of Jail Free. Keep it or trade it.', fx: { k: 'free' } },
   { text: 'Street improvements. Pay {house} per house and {hotel} per hotel.', fx: { k: 'repairs', house: 40, hotel: 115 } },
+  { text: 'Your good name opens doors: Rent Pardon. Keep it to pay no rent once, or trade it.', fx: { k: 'pardon' } },
 ];
 
 const int = (v: unknown, lo: number, hi: number, d: number): number => {
@@ -80,7 +86,7 @@ export function cleanCard(v: unknown): Card {
       case 'goto': return { k: 'goto', to: int(f.to, 0, 39, 0) };
       case 'back': return { k: 'back', n: int(f.n, 1, 12, 3) };
       case 'repairs': return { k: 'repairs', house: int(f.house, 0, 200, 25), hotel: int(f.hotel, 0, 500, 100) };
-      case 'station': case 'utility': case 'jail': case 'free': return { k: f.k };
+      case 'station': case 'utility': case 'jail': case 'free': case 'pardon': return { k: f.k };
       default: return { k: 'cash', n: 0 };
     }
   })();

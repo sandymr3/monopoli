@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowLeftRight, Building2, Handshake, KeyRound, Minus, Plus, Scale } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, Building2, Handshake, Minus, Plus, Scale } from 'lucide-react';
 import { useMemo, useState, type ReactNode } from 'react';
 import {
   assetValue, BOARD, buildCost, fullSets, groupBuilt, housesLeft, JAIL, owned, ownerOf, priceOf, sellValue, siblings, spaceName, transferFee, unmortgageCost, whyNotBuild, whyNotMortgage, whyNotSell, whyNotTrade, whyNotUnmortgage, worth,
@@ -11,7 +11,7 @@ import { count, cx, money } from '../lib/format.ts';
 import { useGame } from '../store/game.ts';
 import { act } from '../store/session.ts';
 import { closeDialog, openDialog } from '../store/ui.ts';
-import { Buildings, Cash, setName, SETS, Swatch } from './bits.tsx';
+import { Buildings, Cash, HeldCards, KEPT, setName, SETS, Swatch } from './bits.tsx';
 import { Deed, rentNow } from './Deed.tsx';
 import { Dialog } from './Dialog.tsx';
 import { WorthBar } from './Side.tsx';
@@ -109,7 +109,7 @@ export function PortfolioDialog({ p }: { p: number }) {
       heading={
         <div className="flex items-center gap-3">
           <span className="relative"><Avatar n={me.avatar} size="3rem" /><Token token={me.token} size="1.5rem" className="absolute -right-2 -bottom-1.5" /></span>
-          <div className="ml-1 min-w-0"><h2 className="truncate text-xl leading-tight">{p === seat ? 'Your portfolio' : me.name}</h2><p className="truncate text-[13px] text-faint">{me.out ? 'Out of the match' : `${me.jailed ? 'In Jail' : me.pos === JAIL ? 'Visiting Jail' : `On ${spaceName(s.rules, me.pos)}`}${me.freeCards.length ? `, holds ${count(me.freeCards.length, 'jail card')}` : ''}`}</p></div>
+          <div className="ml-1 min-w-0"><h2 className="truncate text-xl leading-tight">{p === seat ? 'Your portfolio' : me.name}</h2><p className="truncate text-[13px] text-faint">{me.out ? 'Out of the match' : `${me.jailed ? 'In Jail' : me.pos === JAIL ? 'Visiting Jail' : `On ${spaceName(s.rules, me.pos)}`}`}</p></div>
         </div>
       }
       footer={p !== seat && seat !== null && !me.out && !s.players[seat]!.out && s.rules.trading && !s.over && <button type="button" className="btn btn-main" onClick={() => openDialog({ k: 'trade', to: p })}><Handshake />Propose a trade</button>}>
@@ -117,6 +117,7 @@ export function PortfolioDialog({ p }: { p: number }) {
         <div><p className="text-[13px] text-faint">Cash</p><p className="font-display text-3xl leading-tight font-semibold"><Cash v={me.cash} s={s} /></p><p className="num text-[13px] text-faint">Net worth {m(worth(s, p).total)}</p><div className="mt-2"><WorthBar s={s} p={p} /></div></div>
         <dl className="num grid grid-cols-2 gap-x-4 gap-y-2.5 min-[480px]:grid-cols-4">{facts.map(([k, v]) => <div key={k}><dt className="text-[12.5px] leading-tight text-faint">{k}</dt><dd className="font-display text-[17px] font-medium">{v}</dd></div>)}</dl>
       </div>
+      <HeldCards s={s} p={p} className="mt-3" />
       <div className="mt-4 mb-2 flex items-center justify-between gap-3">
         <p className="text-[13px] text-faint">{own && s.rules.building ? `The Bank has ${count(bank.houses, 'house')} and ${count(bank.hotels, 'hotel')} left.` : ''}</p>
         <button type="button" className="btn btn-quiet btn-sm" aria-pressed={all} onClick={() => setAll(!all)}>{all ? 'Only what is owned' : 'Show every set'}</button>
@@ -158,8 +159,11 @@ export function PortfolioDialog({ p }: { p: number }) {
 
 // --- Trading ------------------------------------------------------------------------------------
 
-const EMPTY: Side = { cash: 0, spaces: [], cards: 0 };
+const EMPTY: Side = { cash: 0, spaces: [], cards: 0, pardons: 0 };
 const valueOf = (s: GameState, x: Side): number => x.cash + x.spaces.reduce((n, i) => n + assetValue(s, i), 0) + x.cards * s.rules.jailFee;
+/** What the two sides come to. A pardon has no price: it is worth whatever rent it will save. */
+const byPrice = (s: GameState, give: Side, get: Side): string =>
+  `By list price you give ${money(valueOf(s, give), s.rules)} and get ${money(valueOf(s, get), s.rules)}${give.pardons + get.pardons ? ', not counting Rent Pardon cards' : ''}.`;
 
 export function TradeDialog({ d }: { d: { to?: number; want?: number[]; give?: number[]; counter?: { id: number; give: Side; want: Side } } }) {
   const s = useGame((g) => g.live)!;
@@ -171,15 +175,13 @@ export function TradeDialog({ d }: { d: { to?: number; want?: number[]; give?: n
   const [review, setReview] = useState(false);
   const them = s.players[to]!;
   const why = whyNotTrade(s, { from: seat, to, give, want });
-  const out = valueOf(s, give);
-  const back = valueOf(s, want);
   const fee = transferFee(s, want.spaces);
   const pick = (p: number) => { setTo(p); setWant(EMPTY); setReview(false); };
   return (
     <Dialog id="trade" title={d.counter ? `Counteroffer to ${them.name}` : 'Propose a trade'} width="52rem" onClose={closeDialog}
       footer={
         <>
-          <p className="mr-auto min-w-0 flex-1 basis-60 text-[13px] text-faint" role="status">{why ?? (review ? 'Sending it confirms your side. It goes through if they accept.' : `By list price you give ${money(out, s.rules)} and get ${money(back, s.rules)}.`)}</p>
+          <p className="mr-auto min-w-0 flex-1 basis-60 text-[13px] text-faint" role="status">{why ?? (review ? 'Sending it confirms your side. It goes through if they accept.' : byPrice(s, give, want))}</p>
           {review ? <><button type="button" className="btn btn-line" onClick={() => setReview(false)}>Change</button><button type="button" className="btn btn-main" disabled={!!why} onClick={() => { act({ t: 'offer', to, give, want, ...(d.counter && { counterTo: d.counter.id }) }); closeDialog(); }}><Handshake />Send offer</button></>
             : <button type="button" className="btn btn-main" disabled={!!why} onClick={() => setReview(true)}>Review offer</button>}
         </>
@@ -212,10 +214,10 @@ function SidePicker({ s, p, title, side, onChange }: { s: GameState; p: number; 
         <input type="range" aria-label={`${title}: cash`} min={0} max={max} step={max > 400 ? 10 : 1} value={Math.min(side.cash, max)} style={{ '--at': `${max ? (Math.min(side.cash, max) / max) * 100 : 0}%` } as React.CSSProperties} onChange={(e) => onChange({ ...side, cash: Number(e.target.value) })} />
         <span className="relative flex-none"><span className="absolute top-1/2 left-2.5 -translate-y-1/2 text-faint">{s.rules.currency}</span><input type="number" inputMode="numeric" aria-label={`${title}: exact cash`} className="field num !min-h-9 !w-25 !pl-6 !text-[15px]" min={0} max={max} value={side.cash || ''} placeholder="0" onChange={(e) => onChange({ ...side, cash: Math.max(0, Math.min(max, Math.round(Number(e.target.value) || 0))) })} /></span>
       </label>
-      {me.freeCards.length > 0 && (
-        <label className="mt-2 flex items-center gap-2 rounded-lg px-1 py-1"><KeyRound className="size-4 text-note" /><span className="flex-1">Get Out of Jail Free cards</span>
-          <select className="field num !min-h-9 !w-18" value={side.cards} onChange={(e) => onChange({ ...side, cards: Number(e.target.value) })}>{Array.from({ length: me.freeCards.length + 1 }, (_, n) => <option key={n}>{n}</option>)}</select></label>
-      )}
+      {KEPT.map(({ key, name, Icon, of }) => of(s, p) > 0 && (
+        <label key={key} className="mt-2 flex items-center gap-2 rounded-lg px-1 py-1"><Icon className="size-4 text-note" /><span className="flex-1">{name} cards</span>
+          <select className="field num !min-h-9 !w-18" value={side[key]} onChange={(e) => onChange({ ...side, [key]: Number(e.target.value) })}>{Array.from({ length: of(s, p) + 1 }, (_, n) => <option key={n}>{n}</option>)}</select></label>
+      ))}
       <ul className="mt-2 max-h-72 space-y-0.5 overflow-y-auto">
         {mine.length === 0 && <li className="px-1 py-3 text-faint">No properties.</li>}
         {SETS.flatMap((g) => g.spaces.filter((i) => mine.includes(i))).map((i) => {
@@ -241,8 +243,8 @@ function Terms({ s, give, want, name, fee }: { s: GameState; give: Side; want: S
     <ul className="mt-2 space-y-1.5">
       {x.cash > 0 && <li className="num font-display text-2xl font-semibold">{money(x.cash, s.rules)}</li>}
       {x.spaces.map((i) => <li key={i} className="flex items-center gap-2"><Swatch i={i} className="h-5 w-2" /><span className="flex-1">{spaceName(s.rules, i)}</span>{s.own[i]?.mortgaged && <span className="chip">Mortgaged</span>}<span className="num text-[13px] text-faint">{money(BOARD[i]!.price, s.rules)}</span></li>)}
-      {x.cards > 0 && <li className="flex items-center gap-2"><KeyRound className="size-4 text-note" />{count(x.cards, 'Get Out of Jail Free card')}</li>}
-      {x.cash === 0 && x.spaces.length === 0 && x.cards === 0 && <li className="text-faint">Nothing</li>}
+      {KEPT.map(({ key, name, Icon }) => x[key] > 0 && <li key={key} className="flex items-center gap-2"><Icon className="size-4 text-note" />{count(x[key], `${name} card`)}</li>)}
+      {x.cash + x.spaces.length + x.cards + x.pardons === 0 && <li className="text-faint">Nothing</li>}
     </ul>
   );
   return (
@@ -268,8 +270,6 @@ export function OfferDialog({ id }: { id: number }) {
   if (!shown || seat === null) return null;
   const from = s.players[shown.from]!;
   const why = t ? whyNotTrade(s, t) : 'This offer is no longer open.';
-  const get = valueOf(s, shown.give);
-  const give = valueOf(s, shown.want);
   return (
     <Dialog id="offer" title={`Offer from ${from.name}`} width="40rem" onClose={closeDialog}
       heading={<div className="flex items-center gap-3"><Avatar n={from.avatar} size="2.5rem" /><h2 className="text-xl">{from.name} offers a trade</h2></div>}
@@ -281,7 +281,7 @@ export function OfferDialog({ id }: { id: number }) {
           <button type="button" className="btn btn-main" disabled={!!why} onClick={() => setSure(true)}>Accept</button></>
       ))}>
       <Terms s={s} give={shown.want} want={shown.give} name={from.name} fee={transferFee(s, shown.give.spaces)} />
-      <p className="num mt-3 flex items-center gap-2 text-[13.5px] text-faint"><Scale className="size-4" />By list price you give {money(give, s.rules)} and get {money(get, s.rules)}.</p>
+      <p className="num mt-3 flex items-center gap-2 text-[13.5px] text-faint"><Scale className="size-4 flex-none" />{byPrice(s, shown.want, shown.give)}</p>
       {sets.map((x) => <p key={x} className="mt-1 flex items-center gap-2 text-[13.5px] text-note"><Building2 className="size-4" />{x}</p>)}
       {why && <p className="mt-2 text-[13.5px] text-bad" role="status">{why}</p>}
     </Dialog>

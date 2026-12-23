@@ -46,6 +46,10 @@ export function rentFor(s: GameState, i: number, o: RentOptions): number {
   return eventOn(s, 'doubleRent') ? r * 2 : r;
 }
 
+/** The highest rent they could land on now. */
+export const worstRent = (s: GameState, p: number): number =>
+  Math.max(0, ...s.own.map((o, i) => (o && o.owner !== p ? rentFor(s, i, { dice: 7 }) : 0)));
+
 /** The rent for showing on a card: utilities depend on the dice, so theirs is a multiplier. */
 export function rentLabel(s: GameState, i: number, money: (n: number) => string): string {
   if (BOARD[i]!.kind !== 'utility') return money(rentFor(s, i, { dice: 0 }));
@@ -189,17 +193,18 @@ export function whyNotBid(s: GameState, p: number, amount: number): string | nul
 export const transferFee = (s: GameState, spaces: readonly number[]): number =>
   s.rules.mortgageTransferFee ? spaces.reduce((n, i) => n + (s.own[i]?.mortgaged ? interestOn(s, i) : 0), 0) : 0;
 
-const emptySide = (x: Side): boolean => x.cash === 0 && x.spaces.length === 0 && x.cards === 0;
+const emptySide = (x: Side): boolean => x.cash === 0 && x.spaces.length === 0 && x.cards === 0 && x.pardons === 0;
 
 function whyNotSide(s: GameState, p: number, x: Side): string | null {
   const who = s.players[p]!;
-  if (!Number.isInteger(x.cash) || x.cash < 0 || !Number.isInteger(x.cards) || x.cards < 0) return 'That offer isn\u2019t valid.';
+  if (![x.cash, x.cards, x.pardons].every((n) => Number.isInteger(n) && n >= 0)) return 'That offer isn\u2019t valid.';
   if (new Set(x.spaces).size !== x.spaces.length) return 'That offer isn\u2019t valid.';
   for (const i of x.spaces) {
     if (!isOwnable(i) || ownerOf(s, i) !== p) return `${who.name} doesn\u2019t own everything in the offer.`;
     if (BOARD[i]!.group && groupBuilt(s, i)) return 'Buildings of a colour must be sold before its streets are traded.';
   }
   if (x.cards > who.freeCards.length) return `${who.name} doesn\u2019t have that many jail cards.`;
+  if (x.pardons > who.pardons.length) return `${who.name} doesn\u2019t have that many Rent Pardon cards.`;
   return null;
 }
 
@@ -214,6 +219,8 @@ export function whyNotTrade(s: GameState, t: Pick<Trade, 'from' | 'to' | 'give' 
   const side = whyNotSide(s, t.from, t.give) ?? whyNotSide(s, t.to, t.want);
   if (side) return side;
   if (!strict) return null;
+  // As with a debt: no moving things out of the way of a rent that is due.
+  if (s.rent && (s.rent.from === t.from || s.rent.from === t.to)) return `${s.players[s.rent.from]!.name} has to settle the rent first.`;
   if (a.cash < t.give.cash) return `${a.name} doesn\u2019t have enough cash.`;
   if (b.cash < t.want.cash) return `${b.name} doesn\u2019t have enough cash.`;
   const aAfter = a.cash - t.give.cash + t.want.cash - transferFee(s, t.want.spaces);
@@ -239,8 +246,7 @@ export type Danger = 'ok' | 'low' | 'critical';
 export function danger(s: GameState, p: number): Danger {
   const me = s.players[p]!;
   if (me.out || !s.begun) return 'ok';
-  let worst = 0;
-  for (let i = 0; i < s.own.length; i++) if (s.own[i] && s.own[i]!.owner !== p) worst = Math.max(worst, rentFor(s, i, { dice: 7 }));
+  const worst = worstRent(s, p);
   const reach = me.cash + raisable(s, p);
   if (s.debts.some((d) => d.from === p) || (me.cash < worst && reach < worst * 1.25)) return 'critical';
   return me.cash < 100 || me.cash < worst / 2 ? 'low' : 'ok';

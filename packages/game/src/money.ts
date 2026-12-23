@@ -1,5 +1,6 @@
 /** Every movement of cash, debts, and leaving the match. Nothing else changes a balance. */
 import { BOARD, GROUPS, siblings } from './board.ts';
+import type { Deck, KeptCard } from './cards.ts';
 import type { Ctx } from './ctx.ts';
 import { startAuction } from './property.ts';
 import { housesLeft, interestOn, owned, ownsGroup, sellValue, standings, worth } from './query.ts';
@@ -84,7 +85,7 @@ export function settle(c: Ctx): void {
       after(c, d);
       continue;
     }
-    if (s.auction || s.buy !== null) return;
+    if (s.auction || s.rent || s.buy !== null) return;
     if (s.queue.length > 0) {
       startAuction(c, s.queue.shift()!, null);
       continue;
@@ -169,16 +170,21 @@ export function leaveMatch(c: Ctx, p: number, to: number | null, why: 'bankrupt'
       if (s.own[i]!.mortgaged && s.rules.mortgageTransferFee) fee += interestOn(s, i);
     }
     s.players[to]!.freeCards.push(...me.freeCards);
+    s.players[to]!.pardons.push(...me.pardons);
     for (const g of GROUPS) if (!before.includes(g) && ownsGroup(s, to, g)) c.ev.push({ t: 'set', p: to, group: g });
     s.debts = s.debts.filter((d) => d.from !== p);
     if (fee > 0) charge(c, { from: to, to: null, amount: fee, why: 'interest' });
   } else {
     for (const i of mine) s.own[i] = null;
     if (s.rules.auctions) s.queue.push(...mine);
-    for (const deck of me.freeCards) s.decks[deck].used.push(cardIndex(c, deck));
+    for (const deck of me.freeCards) giveBack(c, deck, 'free');
+    for (const deck of me.pardons) giveBack(c, deck, 'pardon');
     s.debts = s.debts.filter((d) => d.from !== p);
   }
   me.freeCards = [];
+  me.pardons = [];
+  // Rent nobody has decided on yet goes with either side of it.
+  if (s.rent && (s.rent.from === p || s.rent.to === p)) s.rent = null;
   s.trades = s.trades.filter((t) => t.from !== p && t.to !== p);
   if (s.turn.p === p) {
     s.buy = null;
@@ -196,19 +202,20 @@ export function leaveMatch(c: Ctx, p: number, to: number | null, why: 'bankrupt'
   else if (s.rules.win === 'firstout') finish(c, 'firstout');
 }
 
-/** The jail card of a deck that isn't in it: the one coming back. */
-export function cardIndex(c: Ctx, deck: 'chance' | 'fund'): number {
+/** Puts a card that was kept back under its deck. The ones that aren't in the deck are in someone's hand. */
+export function giveBack(c: Ctx, deck: Deck, kind: KeptCard): void {
   const { fresh, used } = c.s.decks[deck];
-  return deckFree(c, deck).find((i) => !fresh.includes(i) && !used.includes(i)) ?? 0;
+  const n = deckOf(c, deck).findIndex((k, i) => k.fx.k === kind && !fresh.includes(i) && !used.includes(i));
+  if (n >= 0) used.push(n);
 }
-const deckFree = (c: Ctx, deck: 'chance' | 'fund'): number[] => deckOf(c, deck).flatMap((k, i) => (k.fx.k === 'free' ? [i] : []));
 
-export const deckOf = (c: Ctx, deck: 'chance' | 'fund') => deckCards(c.s.rules, deck);
+export const deckOf = (c: Ctx, deck: Deck) => deckCards(c.s.rules, deck);
 
 export function finish(c: Ctx, why: OverReason): void {
   const { s } = c;
   s.over = { winner: standings(s)[0]!, why };
   s.auction = null;
+  s.rent = null;
   s.buy = null;
   s.queue = [];
   s.debts = [];

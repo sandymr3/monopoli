@@ -33,7 +33,7 @@ export const WHY: Record<PayReason, string> = {
 const reason = (w: PayReason): string => (w === 'seat' || w === 'parking' ? WHY[w] : WHY[w].replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase()));
 
 export function sideText(s: GameState, x: Side): string {
-  const parts = [...(x.cash ? [money(x.cash, s.rules)] : []), ...x.spaces.map((i) => spaceName(s.rules, i)), ...(x.cards ? [count(x.cards, 'jail card')] : [])];
+  const parts = [...(x.cash ? [money(x.cash, s.rules)] : []), ...x.spaces.map((i) => spaceName(s.rules, i)), ...(x.pardons ? [count(x.pardons, 'Rent Pardon')] : []), ...(x.cards ? [count(x.cards, 'jail card')] : [])];
   return parts.length ? parts.join(', ') : 'nothing';
 }
 
@@ -68,6 +68,7 @@ export function describe(e: GameEvent, s: GameState): Line | null {
     case 'jail': return { kind: 'jail', p: e.p, text: `${name(e.p)} went to Jail${e.why === 'doubles' ? ' for too many doubles' : ''}.` };
     case 'free': return { kind: 'jail', p: e.p, text: `${name(e.p)} left Jail ${e.how === 'fee' ? 'by paying the fee' : e.how === 'card' ? 'with a card' : 'by rolling doubles'}.` };
     case 'stay': return { kind: 'jail', p: e.p, text: `${name(e.p)} stays in Jail. ${count(e.left, 'try', 'tries')} left.` };
+    case 'pardon': return { kind: 'money', p: e.p, amount: e.amount, text: `${name(e.p)} used a Rent Pardon for ${at(e.space)} and saved ${m(e.amount)}.` };
     case 'trade': {
       const t = e.trade;
       if (e.what === 'done') return { kind: 'trade', p: t.to, text: `${name(t.from)} traded ${sideText(s, t.give)} for ${name(t.to)}\u2019s ${sideText(s, t.want)}.` };

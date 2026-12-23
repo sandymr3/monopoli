@@ -43,6 +43,37 @@ test('purchases and rent show the same balances on both screens', async ({ conte
     for (const p of (await live(page)).players) await expect(page.locator(`[data-testid=player][data-purse="${p.id}"]`)).toHaveAttribute('data-cash', String((await live(page)).players[p.id]!.cash));
 });
 
+test('a Rent Pardon is drawn, kept, and then used to pay no rent', async ({ context }) => {
+  const { host, guest } = await pair(context);
+  // Properties to begin with, and decks with nothing else in them, written the way a host would: so it happens soon.
+  await host.getByRole('radio', { name: /^Short/ }).click();
+  await host.getByRole('tab', { name: 'Extras' }).click();
+  await host.getByRole('button', { name: /^Chance and Community Chest cards/ }).click();
+  const cards = host.getByTestId('cards');
+  for (const deck of ['Chance', 'Community Chest']) {
+    await cards.getByRole('tab', { name: deck }).click();
+    while (await cards.getByRole('button', { name: 'Remove card 2', exact: true }).count()) await cards.getByRole('button', { name: 'Remove card 1', exact: true }).click();
+    await expect(cards.getByLabel('Card 1 effect')).toHaveValue('pardon');
+  }
+  await cards.getByRole('button', { name: 'Play with these cards' }).click();
+  await start(host, guest);
+  await playUntil([host, guest], (s) => s.rent !== null);
+  const { rent, players } = await live(host);
+  const visitor = (await seatOf(host)) === rent!.from ? host : guest;
+  const owner = visitor === host ? guest : host;
+  await expect(visitor.getByTestId('stage')).toContainText(`You owe ${players[rent!.to]!.name} $${rent!.amount} rent`);
+  // One player may have drawn both.
+  const held = players[rent!.from]!.pardons.length;
+  await expect(visitor.getByRole('list', { name: 'Cards kept' })).toHaveText(held > 1 ? /^Rent Pardon.*2$/ : 'Rent Pardon');
+  await expect(owner.getByTestId('stage')).toContainText('is deciding whether to use a Rent Pardon');
+  await visitor.getByRole('button', { name: 'Use pardon card' }).click();
+  for (const page of [host, guest]) {
+    await expect(page.getByTestId('feed').getByRole('listitem').last()).toContainText(new RegExp(`${players[rent!.from]!.name} used a Rent Pardon for .+ and saved \\$${rent!.amount}\\.`));
+    expect((await live(page)).players.map((p) => p.cash)).toEqual(players.map((p) => p.cash));
+  }
+  await expect(visitor.getByRole('list', { name: 'Cards kept' })).toHaveCount(held - 1);
+});
+
 test('a declined property goes to auction, and the best bid wins it', async ({ context }) => {
   const { host, guest } = await pair(context);
   await start(host, guest);
