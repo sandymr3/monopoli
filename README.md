@@ -5,13 +5,13 @@ the browser: there is no server, no account and nothing to install.
 
 Classic rules on a board the host picks: US streets, London streets or world cities, each in its usual
 colours. With auctions, trading and counteroffers, houses and hotels, mortgages, jail, two decks of
-cards and bankruptcy. The host can change more than fifty house rules. Bots fill empty seats, or play
-you offline.
+cards and bankruptcy. The host can change about sixty house rules. Bots fill empty seats, or play you
+offline.
 
 ## Play
 
 1. **Create a room** and send the link, the QR code or the six-character code.
-2. Everyone picks a name, a portrait and a token. The host sets the house rules.
+2. Everyone picks a name, a portrait and a token. The host picks the board and the rules.
 3. **Start match.** Anyone who arrives later can watch.
 
 **Quick play** starts at once against bots and works offline.
@@ -23,21 +23,24 @@ whichever of the first two your device asks for. Street colours come in a colour
 - **The host left?** The next player takes over in about ten seconds and the match goes on.
 - **Everyone left?** Each device keeps the match for seven days. Open the room again to continue.
 
-### House rules
+### Rules
 
-| Preset | What it is |
+The host picks one of four sets, or changes anything under **Advanced rules**: money, turns, property,
+Jail, how to win, the cards themselves. What was changed is listed for everyone, and can be undone in one
+click. The names on the board can be changed too.
+
+| Rules | What they are |
 |---|---|
 | **Fair Start** (default) | Classic rules, plus a small cash bonus for later seats, who otherwise win less ([how it was measured](docs/adr/0003-fairness.md)), and Rent Pardon cards |
 | Classic | The traditional rules, unchanged |
 | Short | Two properties each and a time limit |
 | Long | More cash, and no clock on decisions |
-| Custom | Anything you like, including your own cards and property names |
 
 **Rent Pardon:** Chance and Community Chest hold one of these cards each. Whoever draws it keeps it, and
 can trade it. The next time they owe rent, the game asks whether to use it and pay nothing, or to pay and
 save it for a higher rent. The host can take both cards out.
 
-Rules lock when the match starts. Everyone can read them, and what differs from Classic.
+The rules lock when the match starts. Everyone can read them in the menu, and what differs from Classic.
 
 ## Develop
 
@@ -69,7 +72,7 @@ network, and `?fast` removes the animation waits.
 | `packages/net` | Rooms, message order, host changes, reconnecting and routing through other players |
 | `apps/web` | The app: React, the board, animation, sound |
 | `tools` | Balance simulator and size budget |
-| `docs/adr` | Why it is built this way |
+| `docs/adr` | Why it is built this way, and [where the names on the boards come from](docs/adr/0004-boards-and-rent-pardons.md) |
 
 Every house rule is one entry in `packages/game/src/rules.ts`. The settings panel, its help text,
 validation and presets are all made from that list. The name is in `apps/web/src/brand.ts`.
